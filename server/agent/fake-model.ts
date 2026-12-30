@@ -41,12 +41,26 @@ const outcome = (results: ToolResults): Step => {
   return { text: output.ok ? "İşleminiz tamamlandı." : "Bu işlemi yapamadım." };
 };
 
+const modelError = (statusCode: number, responseBody: string) =>
+  new APICallError({
+    message: "scripted failure",
+    url: "https://model.test",
+    requestBodyValues: {},
+    statusCode,
+    responseBody,
+    isRetryable: false,
+  });
+
 const SCRIPTS: Script[] = [
   {
     // "ABC234 iptal" tries that code; otherwise the first upcoming booking.
     when: /iptal|iade/i,
     next: (results, text) => {
-      if (results.at(-1)?.tool === "cancel_booking") return outcome(results);
+      if (results.at(-1)?.tool === "cancel_booking") {
+        // "kesinti" loses the model right after the change.
+        if (/kesinti/i.test(text)) throw modelError(503, "unavailable");
+        return outcome(results);
+      }
       const code = /\b[A-Z2-9]{6}\b/.exec(text)?.[0];
       if (!code && results.length === 0) return { tool: "list_my_bookings", input: {} };
       const bookingCode = code ?? firstBooking(results)?.bookingCode;
@@ -168,13 +182,7 @@ function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOpti
     return { text: `sınır=${maxOutputTokens} durdurma=${Boolean(abortSignal)}${notes}` };
   }
   if (/kota/i.test(text)) {
-    throw new APICallError({
-      message: "quota",
-      url: "https://model.test",
-      requestBodyValues: {},
-      statusCode: 429,
-      responseBody: "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
-    });
+    throw modelError(429, "GenerateRequestsPerDayPerProjectPerModel-FreeTier");
   }
   const script = SCRIPTS.find(({ when }) => when.test(text));
   return script?.next(results, text) ?? { text: "Merhaba! Uçuşlarınızda yardımcı olabilirim." };

@@ -66,6 +66,9 @@ export function parseComparison(
 ): ComparisonSpec | null {
   const { root, elements } = input;
   if (elements.length === 0 || elements.length > MAX_ELEMENTS) return null;
+  if (new Set(elements.map(({ id }) => id)).size !== elements.length) return null;
+  // Only a Stack draws its children.
+  if (elements.some(({ type, children }) => type !== "Stack" && children?.length)) return null;
   const spec: ComparisonSpec = {
     root,
     elements: Object.fromEntries(
@@ -97,7 +100,7 @@ export function parseComparison(
   return spec;
 }
 
-/** The winner of each criterion. A criterion on which all flights are equal has none. */
+/** The winner of each criterion. When two flights share the first place there is none. */
 export function findHighlights(flights: FlightView[]): Partial<Record<Highlight, string>> {
   const value: Record<Highlight, (flight: FlightView) => number> = {
     cheapestBasic: (flight) => flight.priceBasic,
@@ -109,8 +112,8 @@ export function findHighlights(flights: FlightView[]): Partial<Record<Highlight,
   const winners: Partial<Record<Highlight, string>> = {};
   for (const by of HIGHLIGHTS) {
     const sorted = flights.toSorted((a, b) => value[by](a) - value[by](b));
-    const [first, last] = [sorted[0], sorted.at(-1)];
-    if (first && last && value[by](first) !== value[by](last)) winners[by] = first.id;
+    const [first, second] = sorted;
+    if (first && second && value[by](first) !== value[by](second)) winners[by] = first.id;
   }
   return winners;
 }

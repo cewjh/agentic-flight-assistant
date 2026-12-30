@@ -1,8 +1,10 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Logo } from "../components/hands.tsx";
 import { Conversation } from "./conversation.tsx";
 import { ensureSession } from "./session.ts";
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 function Connecting({ children = "Bağlanıyor…" }: { children?: string }) {
   return (
@@ -31,17 +33,41 @@ export default function ChatPanel({
     const abort = new AbortController();
     ensureSession(check.current, abort.signal)
       .then(({ isNew }) => {
-        if (abort.signal.aborted) return;
-        setSession("ready");
-        // A new session comes with sample tickets.
+        // A new session comes with sample tickets, which the page shows even if the chat is closed.
         if (isNew) revalidate();
+        if (!abort.signal.aborted) setSession("ready");
       })
       .catch(() => abort.signal.aborted || setSession("failed"));
     return () => abort.abort();
   }, [attempt]);
 
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // On a phone the panel covers the page, so the keyboard must not reach what is behind it.
+    const isFullScreen = matchMedia("(max-width: 639px)");
+    const behind = Array.from(panel.current?.parentElement?.children ?? []).filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element !== panel.current,
+    );
+    const update = () => {
+      for (const element of behind) element.inert = isFullScreen.matches;
+    };
+    update();
+    isFullScreen.addEventListener("change", update);
+    return () => {
+      isFullScreen.removeEventListener("change", update);
+      for (const element of behind) element.inert = false;
+    };
+  }, []);
+
+  const connect = useCallback(() => {
+    setSession("opening");
+    setAttempt((n) => n + 1);
+  }, []);
+
   return (
     <section
+      ref={panel}
       aria-label="Yelkovan asistanı"
       onKeyDown={(event) => event.key === "Escape" && onClose()}
       className="fixed inset-0 z-20 flex flex-col overflow-clip bg-white shadow-panel sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-105 sm:rounded-kart"
@@ -59,7 +85,7 @@ export default function ChatPanel({
       </header>
       {session === "ready" ? (
         <Suspense fallback={<Connecting />}>
-          <Conversation request={request} />
+          <Conversation request={request} onSessionLost={connect} />
         </Suspense>
       ) : (
         <div className="grow">
@@ -73,10 +99,8 @@ export default function ChatPanel({
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSession("opening");
-                  setAttempt((n) => n + 1);
-                }}
+                ref={focusOnMount}
+                onClick={connect}
                 className="mt-3 rounded-kontrol bg-deniz px-4 py-2.5 font-bold text-white hover:bg-derin"
               >
                 Yeniden bağlan

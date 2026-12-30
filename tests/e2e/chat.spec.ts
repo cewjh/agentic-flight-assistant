@@ -33,6 +33,9 @@ test("asks about a delay, cancels after approval and sees it under bookings @pho
   await expect(log(page)).toContainText("Bilet iptal edildi");
   await expect(log(page)).toContainText("İşleminiz tamamlandı.");
   await expect(card.getByRole("button")).toHaveCount(0);
+  // The keyboard stays in the panel although the pressed button is gone.
+  await page.keyboard.press("Escape");
+  await expect(log(page)).toHaveCount(0);
 
   // The conversation is still there after a reload, and the booking has changed.
   await visit(page, "/biletlerim");
@@ -78,4 +81,38 @@ test("another visitor does not see the bookings or the conversation", async ({ p
   await visit(other, "/biletlerim");
   await expect(other.getByRole("heading", { level: 3 })).toHaveCount(3);
   await expect(other.getByRole("main")).not.toContainText(code);
+});
+
+test("offers no retry when the answer fails after a finished change", async ({ page }) => {
+  await openChat(page);
+  await send(page, "Biletimi iptal et, sonra bağlantı kesintisi olsun");
+  await page.getByRole("button", { name: "Onayla ve iptal et" }).click();
+  await expect(log(page).getByRole("alert")).toContainText("Biletlerim sayfasında");
+  await expect(log(page)).toContainText("Bilet iptal edildi");
+  await expect(page.getByRole("button", { name: "Tekrar dene" })).toHaveCount(0);
+});
+
+test("a card cannot be answered after another message", async ({ page }) => {
+  await openChat(page);
+  await send(page, "Biletimi iptal et");
+  await expect(page.getByRole("button", { name: "Onayla ve iptal et" })).toBeVisible();
+  await send(page, "merhaba");
+  await expect(log(page)).toContainText("Bu kart artık geçerli değil");
+  await expect(page.getByRole("button", { name: "Onayla ve iptal et" })).toHaveCount(0);
+});
+
+test("a card without its values cannot be approved", async ({ page }) => {
+  await page.route("**/api/pending-actions/**", (route) => route.fulfill({ status: 500 }));
+  await openChat(page);
+  await send(page, "Biletimi iptal et");
+  await expect(log(page)).toContainText("Görmeden onaylamayın");
+  await expect(page.getByRole("button", { name: /^Onayla/ })).toHaveCount(0);
+});
+
+test("a double click on send neither stops the answer nor sends twice", async ({ page }) => {
+  await openChat(page);
+  await page.getByRole("textbox", { name: "Mesajınız", exact: true }).fill("merhaba");
+  await page.getByRole("button", { name: "Gönder" }).dblclick();
+  await expect(log(page)).toContainText("yardımcı olabilirim");
+  await expect(log(page).getByText("Siz: merhaba")).toHaveCount(1);
 });

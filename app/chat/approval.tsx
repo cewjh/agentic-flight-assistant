@@ -120,14 +120,19 @@ function useExpired(expiresAt?: number) {
 /** The card that waits for the user's decision, and what is left of it afterwards. */
 export function ApprovalCard({
   part,
+  isLast,
   onAnswer,
 }: {
   part: WritePart;
+  /** A new message closes the cards before it, also on the server. */
+  isLast: boolean;
   onAnswer: (approvalId: string, approved: boolean) => void;
 }) {
   const { action, failed, retry } = useStoredAction(part.toolCallId);
   const expired = useExpired(action?.expiresAt) || action?.status === "expired";
   const open = part.state === "approval-requested";
+
+  const answerable = open && isLast && !expired && action?.status === "pending";
 
   if (failed) {
     return open ? (
@@ -144,10 +149,10 @@ export function ApprovalCard({
   return (
     <section
       aria-label={TITLES[action.kind]}
-      className={`${cardClass} ${open && !expired ? "border-2 border-deniz" : ""}`}
+      className={`${cardClass} ${answerable ? "border-2 border-deniz" : ""}`}
     >
       <ActionSummary action={action} />
-      {open && !expired && (
+      {answerable && (
         <>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -173,6 +178,13 @@ export function ApprovalCard({
       {open && expired && (
         <p className="mt-4 font-semibold text-uyari">
           Onay süresi doldu, hiçbir şey değişmedi. İsterseniz işlemi yeniden isteyin.
+        </p>
+      )}
+      {open && !expired && !answerable && (
+        <p className="mt-4 font-semibold text-gri">
+          {action.status === "committed"
+            ? "Bu işlem daha önce onaylandı."
+            : "Bu kart artık geçerli değil, hiçbir şey değişmedi. İsterseniz işlemi yeniden isteyin."}
         </p>
       )}
     </section>

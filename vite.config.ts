@@ -18,5 +18,14 @@ export default defineConfig(({ command, isPreview, mode }) => ({
   ],
   resolve: { tsconfigPaths: true },
   // The chat loads on first use; finding these only then would reload the page in development.
-  optimizeDeps: { include: ["agents/react", "@cloudflare/ai-chat/react"] },
+  optimizeDeps: {
+    include: [
+      "agents/react",
+      "@cloudflare/ai-chat/react",
+      "@json-render/core",
+      "@json-render/react",
+      "@json-render/react/schema",
+      "zod",
+    ],
+  },
 }));

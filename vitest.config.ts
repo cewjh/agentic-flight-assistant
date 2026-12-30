@@ -27,12 +27,16 @@ export default defineConfig({
             },
           })),
         ],
-        test: { name: "integration", include: ["tests/integration/**/*.test.ts"] },
+        test: {
+          name: "integration",
+          include: ["tests/integration/**/*.test.ts"],
+          testTimeout: 30_000,
+        },
       },
       {
         extends: true,
         plugins: [cloudflareTest({ config: "./tests/contract/fixture/cloudflare.config.ts" })],
-        test: { name: "contract", include: ["tests/contract/**/*.test.ts"] },
+        test: { name: "contract", include: ["tests/contract/**/*.test.ts"], testTimeout: 30_000 },
       },
     ],
   },

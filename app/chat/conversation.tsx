@@ -32,11 +32,18 @@ function StatusLine({ part }: { part: ToolPart }) {
 }
 
 type Handlers = {
+  /** The newest message. Cards in older ones can no longer be answered. */
+  isLast: boolean;
   onAnswer: (approvalId: string, approved: boolean) => void;
   onPick?: (text: string) => void;
 };
 
-function AssistantMessage({ message, onAnswer, onPick }: { message: ChatMessage } & Handlers) {
+function AssistantMessage({
+  message,
+  isLast,
+  onAnswer,
+  onPick,
+}: { message: ChatMessage } & Handlers) {
   const tools = message.parts.filter(isToolPart);
   // Only the last lookup is worth cards; the ones before it were steps on the way. Documents have
   // no card, so reading one does not take the place of the flights.
@@ -54,7 +61,7 @@ function AssistantMessage({ message, onAnswer, onPick }: { message: ChatMessage 
           <div key={part.toolCallId} className="space-y-2">
             {!waits && <StatusLine part={part} />}
             {isWritePart(part) && "approval" in part && part.approval && (
-              <ApprovalCard part={part} onAnswer={onAnswer} />
+              <ApprovalCard part={part} isLast={isLast} onAnswer={onAnswer} />
             )}
             {part === last && <DataCards part={part} onPick={onPick} />}
           </div>
@@ -102,18 +109,32 @@ const writesDone = (messages: ChatMessage[]) =>
           (part.state === "output-error" && part.approval?.approved)),
     ).length;
 
+/** Refused connections in a row after which the session is checked again. */
+const MAX_FAILURES = 3;
+/** A double click on "Gönder" would otherwise hit "Durdur", which takes its place. */
+const STOP_DELAY_MS = 500;
+
 export function Conversation({
   request,
+  onSessionLost,
 }: {
   /** A message from the page that should be sent, with a number that is new for each request. */
   request?: { id: number; text: string };
+  onSessionLost: () => void;
 }) {
   const [connected, setConnected] = useState(false);
+  const [failures, setFailures] = useState(0);
   const agent = useAgent({
     agent: "flight-agent",
     name: "me",
-    onOpen: () => setConnected(true),
-    onClose: () => setConnected(false),
+    onOpen: () => {
+      setConnected(true);
+      setFailures(0);
+    },
+    onClose: () => {
+      setConnected(false);
+      setFailures((n) => n + 1);
+    },
   });
   const chat = useAgentChat<unknown, ChatMessage>({ agent });
   const { messages, isStreaming, status, error } = chat;
@@ -122,19 +143,26 @@ export function Conversation({
   const input = useRef<HTMLTextAreaElement>(null);
   const { list, onScroll, followAgain } = useStickToEnd(messages);
 
+  // The server refuses the socket once the session is gone. Offline, waiting is enough.
+  const lost = failures >= MAX_FAILURES && navigator.onLine;
+  useEffect(() => {
+    if (lost) onSessionLost();
+  }, [lost, onSessionLost]);
+
+  const sentAt = useRef(0);
   const send = (text: string) => {
     if (busy || !text.trim()) return;
     followAgain();
+    sentAt.current = Date.now();
     chat.sendMessage({ text: text.trim() });
   };
 
   const handled = useRef(0);
   useEffect(() => {
-    if (!request || !connected || request.id === handled.current) return;
+    // While an answer is coming the request waits, and the visitor's own draft stays as it is.
+    if (!request || !connected || busy || request.id === handled.current) return;
     handled.current = request.id;
-    // While an answer is coming the text waits in the input instead of being lost.
-    if (busy) setDraft(request.text);
-    else send(request.text);
+    send(request.text);
   });
   useEffect(() => input.current?.focus(), []);
 
@@ -167,13 +195,18 @@ export function Conversation({
     ((lastPart.type === "text" && lastPart.text) ||
       (isToolPart(lastPart) && toolLabel(lastPart).state === "running"));
   const problem = error && !busy ? errorText(error.message) : undefined;
+  // "Tekrar dene" replaces the last answer. With a finished change in it, that would lose the
+  // result and could make the same change twice.
+  const changed = writesDone(messages.slice(-1)) > 0;
+  const interrupted = failures > 0 && !connected;
 
   return (
     <>
       <div
         ref={list}
         onScroll={onScroll}
-        className="relative grow overflow-y-auto overscroll-contain"
+        tabIndex={-1}
+        className="relative grow outline-none overflow-y-auto overscroll-contain"
       >
         <div className="space-y-5 px-4 py-5" role="log" aria-live="polite" aria-busy={busy}>
           {messages.length === 0 && (
@@ -214,15 +247,21 @@ export function Conversation({
               <AssistantMessage
                 key={message.id}
                 message={message}
+                isLast={message === messages.at(-1)}
                 onAnswer={(id, approved) => {
                   followAgain();
+                  // The pressed button disappears; without this, Escape would stop working.
+                  list.current?.focus();
                   chat.addToolApprovalResponse({ id, approved });
                 }}
                 onPick={busy ? undefined : send}
               />
             ),
           )}
-          {busy && !shows && (
+          {interrupted && (
+            <p className="text-sm text-uyari">Bağlantı koptu, yeniden bağlanılıyor…</p>
+          )}
+          {busy && !shows && !interrupted && (
             <p className="flex items-center gap-2 text-sm text-gri">
               <span className={`size-2 rounded-full ${DOT.running}`} aria-hidden="true" />
               Düşünüyor…
@@ -230,8 +269,12 @@ export function Conversation({
           )}
           {problem && (
             <div role="alert" className="border-hata border-l-3 pl-3">
-              <p>{problem.text}</p>
-              {problem.canRetry && (
+              <p>
+                {changed
+                  ? "Asistan cevabını tamamlayamadı. İşleminizin son durumu Biletlerim sayfasında."
+                  : problem.text}
+              </p>
+              {problem.canRetry && !changed && (
                 <button
                   type="button"
                   onClick={() => chat.regenerate()}
@@ -257,15 +300,20 @@ export function Conversation({
           className="field-sizing-content max-h-32 min-h-11 grow resize-none rounded-kontrol border border-gri px-3 py-2.5"
         />
         {busy ? (
+          // The keys keep React from turning one button into the other in the middle of a click.
           <button
+            key="stop"
             type="button"
-            onClick={() => chat.stop()}
+            onClick={() => {
+              if (Date.now() - sentAt.current > STOP_DELAY_MS) chat.stop();
+            }}
             className="h-11 rounded-kontrol border border-deniz px-4 font-semibold text-deniz hover:bg-kopuk"
           >
             Durdur
           </button>
         ) : (
           <button
+            key="send"
             type="submit"
             disabled={!draft.trim()}
             className="h-11 rounded-kontrol bg-deniz px-4 font-bold text-white hover:bg-derin disabled:bg-gri"

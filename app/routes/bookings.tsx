@@ -27,6 +27,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+export const headers = () => ({ "Cache-Control": "private, no-store" });
+
 function Ticket({ booking }: { booking: BookingView }) {
   const { flight, code } = booking;
   const delayed = flight.delayMin > 0 && flight.status !== "cancelled";

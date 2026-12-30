@@ -46,6 +46,11 @@ describe("the layout", () => {
     ["contains itself", [page("page")]],
     ["has a loop", [page("a"), { ...page("b"), id: "a" }, { ...page("a"), id: "b" }]],
     ["shows a part twice", [page("table", "table"), table()]],
+    ["uses a name twice", [page("table"), table(), table()]],
+    [
+      "hides a part in one that draws no children",
+      [{ id: "page", type: "Highlight", props: { by: "latest" }, children: ["table"] }, table()],
+    ],
     ["leaves a part out", [page(), table()]],
     [
       "shows no flight at all",
@@ -62,7 +67,7 @@ describe("the layout", () => {
   });
 });
 
-test("a criterion has a winner only when the flights differ", () => {
+test("a criterion has a winner only when one flight is ahead of all others", () => {
   const flight = (id: string, priceBasic: number, departsAt: number) =>
     ({
       id,
@@ -77,6 +82,9 @@ test("a criterion has a winner only when the flights differ", () => {
     earliest: "a",
     latest: "b",
   });
+  // Two flights share the lowest price.
+  const shared = findHighlights([flight("a", 100, 1), flight("b", 100, 2), flight("c", 150, 3)]);
+  expect(shared).toEqual({ earliest: "a", latest: "c" });
 });
 
 describe("the screen", () => {

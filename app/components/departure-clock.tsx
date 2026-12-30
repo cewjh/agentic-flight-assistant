@@ -36,8 +36,13 @@ function angles(instant: number) {
 /** The same angle, reached clockwise from the bird. */
 const clockwise = (from: number, to: number) => (to < from ? to + 360 : to);
 
+function askAbout({ flightNumber, city, departsAt }: Departure) {
+  const time = formatClock(departsAt);
+  openChat(`${formatDay(departsAt)} ${time} ${city} uçuşunda (${flightNumber}) yer var mı?`);
+}
+
 function Marker({ departure }: { departure: Departure }) {
-  const { flightNumber, city, departsAt } = departure;
+  const { city, departsAt } = departure;
   const angle = (angles(departsAt).hour * Math.PI) / 180;
   const [x, y] = [Math.sin(angle), -Math.cos(angle)];
   // Labels sit outside the dial; near the top and bottom they still lean away from the middle.
@@ -46,18 +51,16 @@ function Marker({ departure }: { departure: Departure }) {
   return (
     <button
       type="button"
-      onClick={() =>
-        openChat(`${formatDay(departsAt)} ${time} ${city} uçuşunda (${flightNumber}) yer var mı?`)
-      }
+      onClick={() => askAbout(departure)}
       aria-label={`${time} ${city} uçuşunu asistana sor`}
-      className="absolute whitespace-nowrap rounded-kontrol px-1.5 py-0.5 text-sm text-white hover:text-fener"
+      className="absolute whitespace-nowrap max-sm:hidden rounded-kontrol px-1.5 py-0.5 text-sm text-white hover:text-fener"
       style={{
         left: `${50 + x * 35.5}%`,
         top: `${50 + y * 35.5}%`,
         transform: `translate(${shift}, -50%)`,
       }}
     >
-      <span className="genis rakam font-bold max-sm:hidden">{time} </span>
+      <span className="genis rakam font-bold">{time} </span>
       {city}
     </button>
   );
@@ -117,6 +120,26 @@ export function DepartureClock() {
           <Marker key={departure.flightNumber} departure={departure} />
         ))}
       </div>
+      {/* On a phone the labels would run into each other around the dial. */}
+      <ul className="mx-auto mb-5 grid max-w-80 grid-cols-2 gap-x-6 sm:hidden">
+        {departures
+          .toSorted((a, b) => a.departsAt - b.departsAt)
+          .map((departure) => (
+            <li key={departure.flightNumber}>
+              <button
+                type="button"
+                onClick={() => askAbout(departure)}
+                aria-label={`${formatClock(departure.departsAt)} ${departure.city} uçuşunu asistana sor`}
+                className="w-full py-2 text-left"
+              >
+                <span className="genis rakam mr-2 font-bold">
+                  {formatClock(departure.departsAt)}
+                </span>
+                {departure.city}
+              </button>
+            </li>
+          ))}
+      </ul>
       <figcaption className="mx-auto max-w-[44ch] text-center text-sm text-white/80">
         Akkıyı’dan önümüzdeki 12 saatte planlanan kalkışlar. Birini seçin, asistan yer olup
         olmadığına baksın.
