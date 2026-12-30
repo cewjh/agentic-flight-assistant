@@ -8,6 +8,13 @@
       "when": 1798661752002,
       "tag": "0000_lowly_power_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798662523734,
+      "tag": "0001_volatile_steel_serpent",
+      "breakpoints": true
     }
   ]
 }

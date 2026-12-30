@@ -1,6 +1,6 @@
 import { createRequestHandler } from "react-router";
 import { createDb } from "../server/db/client.ts";
-import { generateFlights } from "../server/domain/flights.ts";
+import { runDailyJob } from "../server/session/daily.ts";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -12,6 +12,6 @@ export default {
     return requestHandler(request);
   },
   async scheduled(controller, env) {
-    await generateFlights(createDb(env.DB), controller.scheduledTime);
+    await runDailyJob(createDb(env.DB), controller.scheduledTime);
   },
 } satisfies ExportedHandler<Env>;

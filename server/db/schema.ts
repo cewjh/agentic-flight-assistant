@@ -2,15 +2,22 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
-export const sessions = sqliteTable("sessions", {
-  id: text("id").primaryKey(),
-  tokenHash: text("token_hash").notNull().unique(),
-  turnstileOk: integer("turnstile_ok", { mode: "boolean" }).notNull().default(false),
-  messageCount: integer("message_count").notNull().default(0),
-  countDate: text("count_date"),
-  createdAt: integer("created_at").notNull(),
-  lastSeenAt: integer("last_seen_at").notNull(),
-});
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    tokenHash: text("token_hash").notNull().unique(),
+    messageCount: integer("message_count").notNull().default(0),
+    countDate: text("count_date"),
+    createdAt: integer("created_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+  },
+  (t) => [
+    // Covers the site-wide daily total.
+    index("sessions_count_date_idx").on(t.countDate, t.messageCount),
+    index("sessions_last_seen_idx").on(t.lastSeenAt),
+  ],
+);
 
 export const flightSchedules = sqliteTable(
   "flight_schedules",
