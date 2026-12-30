@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { sessions } from "../../server/db/schema.ts";
+import { SESSION_TTL_MS } from "../../server/session/guest.ts";
 import { consumeMessage, MESSAGE_LIMITS } from "../../server/session/quota.ts";
 import { db, freshDatabase, NOW } from "./setup.ts";
 
@@ -40,6 +41,20 @@ test("the count restarts at Istanbul midnight", async () => {
     countDate: "2027-01-11",
     lastSeenAt: MIDNIGHT,
   });
+});
+
+test("a late call from yesterday does not reopen the new day", async () => {
+  await consumeMessage(db, "alice", MIDNIGHT);
+  await db.update(sessions).set({ messageCount: 40 }).where(eq(sessions.id, "alice"));
+
+  expect(await code(consumeMessage(db, "alice", MIDNIGHT - 1))).toBe("SESSION_LIMIT_REACHED");
+  expect(await row("alice")).toMatchObject({ messageCount: 40, countDate: "2027-01-11" });
+});
+
+test("a message does not revive an expired session", async () => {
+  const late = NOW + SESSION_TTL_MS + 1;
+  expect(await code(consumeMessage(db, "alice", late))).toBe("UNAUTHENTICATED");
+  expect(await row("alice")).toMatchObject({ lastSeenAt: NOW, messageCount: 0 });
 });
 
 test("parallel messages at 39 let exactly one through", async () => {

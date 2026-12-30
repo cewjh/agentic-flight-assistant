@@ -194,6 +194,17 @@ describe("POST /api/session", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("POST");
   });
+
+  test("the route verifies with the configured secret", async () => {
+    const siteverify = passing();
+    vi.stubGlobal("fetch", siteverify);
+    const request = post();
+    const response = await sessionAction({ request } as Parameters<typeof sessionAction>[0]);
+    vi.unstubAllGlobals();
+    expect(response.status).toBe(201);
+    const body = siteverify.mock.calls[0]?.[1]?.body as URLSearchParams;
+    expect(body.get("secret")).toBe("test-secret");
+  });
 });
 
 describe("cookies", () => {

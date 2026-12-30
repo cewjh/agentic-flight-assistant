@@ -1,7 +1,12 @@
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
 import type { EntryContext } from "react-router";
-import { ServerRouter } from "react-router";
+import { type HandleErrorFunction, ServerRouter } from "react-router";
+import { logError } from "../server/log.ts";
+
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  if (!request.signal.aborted) logError("request failed", error);
+};
 
 export default async function handleRequest(
   request: Request,
@@ -21,7 +26,7 @@ export default async function handleRequest(
         // errors encountered during initial shell rendering since they'll
         // reject and get logged in handleDocumentRequest.
         if (shellRendered) {
-          console.error(error);
+          logError("render failed", error);
         }
       },
     },

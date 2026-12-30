@@ -1,6 +1,7 @@
 import type { Db } from "../../db/client.ts";
 import { toolEvents } from "../../db/schema.ts";
 import { fail, type Result } from "../../domain/result.ts";
+import { logError } from "../../log.ts";
 
 /** Who is asking and against which database. The session comes from the agent, never the model. */
 export type ToolContext = { db: Db; sessionId: string };
@@ -19,7 +20,7 @@ export async function runTool<T>(
   try {
     result = await call(startedAt);
   } catch (error) {
-    console.error("tool crashed", { tool, error });
+    logError("tool crashed", error, { tool });
     result = fail("INTERNAL_ERROR", "The tool failed unexpectedly.", { retryable: true });
   }
   try {
@@ -32,7 +33,7 @@ export async function runTool<T>(
       createdAt: startedAt,
     });
   } catch (error) {
-    console.error("tool event not logged", { tool, error });
+    logError("tool event not logged", error, { tool });
   }
   return result;
 }

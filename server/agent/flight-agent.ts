@@ -7,6 +7,7 @@ import {
   streamText,
 } from "ai";
 import { createDb } from "../db/client.ts";
+import { logError } from "../log.ts";
 import { consumeMessage } from "../session/quota.ts";
 import { type ChatErrorCode, chatErrorCode } from "./errors.ts";
 import { modelHistory } from "./history.ts";
@@ -55,7 +56,7 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       providerOptions: MODEL_OPTIONS,
       ...(options?.abortSignal && { abortSignal: options.abortSignal }),
       onError: ({ error }) => {
-        console.error("model call failed", { code: chatErrorCode(error), error });
+        logError("model call failed", error, { code: chatErrorCode(error) });
       },
     });
     return result.toUIMessageStreamResponse({ sendReasoning: false, onError: chatErrorCode });

@@ -41,5 +41,10 @@ export async function verifyTurnstile(
   const { success, "error-codes": errors } = (answer ?? {}) as Record<string, unknown>;
   if (success === true) return ok(null);
   if (success !== false) return unavailable();
-  return Array.isArray(errors) && errors.includes("internal-error") ? unavailable() : rejected();
+  const codes: unknown[] = Array.isArray(errors) ? errors : [];
+  if (codes.some((code) => String(code).endsWith("-input-secret"))) {
+    console.error("turnstile secret is missing or wrong");
+    return unavailable();
+  }
+  return codes.includes("internal-error") ? unavailable() : rejected();
 }

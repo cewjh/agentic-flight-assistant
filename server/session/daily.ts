@@ -1,6 +1,6 @@
 import type { Db } from "../db/client.ts";
 import { generateFlights } from "../domain/flights.ts";
-import { deleteExpiredSessions, findExpiredSessions } from "./cleanup.ts";
+import { CLEANUP_LIMIT, deleteExpiredSessions, findExpiredSessions } from "./cleanup.ts";
 
 /** The cron job. A failing step does not stop the other one, but the run still fails. */
 export async function runDailyJob(
@@ -17,6 +17,7 @@ export async function runDailyJob(
   try {
     // A session stays until its conversation is gone, so a failed one is tried again tomorrow.
     const ids = await findExpiredSessions(db, now);
+    if (ids.length === CLEANUP_LIMIT) console.warn("cleanup limit reached, the rest waits a day");
     const results = await Promise.allSettled(ids.map(deleteAgent));
     const done = ids.filter((_, i) => results[i]?.status === "fulfilled");
     await deleteExpiredSessions(db, done, now);

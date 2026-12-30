@@ -26,6 +26,7 @@ describe("never verifies without a clear yes", () => {
   test.each([
     ["a refused token", { success: false, "error-codes": ["invalid-input-response"] }, 200, false],
     ["a Siteverify error", { success: false, "error-codes": ["internal-error"] }, 200, true],
+    ["a wrong secret", { success: false, "error-codes": ["invalid-input-secret"] }, 200, true],
     ["a success that is not true", { success: "true" }, 200, true],
     ["an empty answer", null, 200, true],
     ["an HTTP error", { success: true }, 500, true],
