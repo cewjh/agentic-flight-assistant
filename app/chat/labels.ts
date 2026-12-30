@@ -62,8 +62,11 @@ export function toolLabel(part: ToolPart): {
   }
   const isWrite = /book_flight|cancel_booking|change_booking_date/.test(part.type);
   if (part.state === "output-error") {
-    // Cut off by Stop or a restart, so the change may have been saved.
-    const text = isWrite ? "İşlem yarıda kaldı, Biletlerim sayfasından kontrol edin" : failed;
+    // Only an approved change can have been saved before Stop or a restart cut it off.
+    const text =
+      isWrite && part.approval?.approved
+        ? "İşlem yarıda kaldı, Biletlerim sayfasından kontrol edin"
+        : failed;
     return { text, state: "failed" };
   }
   // The visitor said no, so this is not a fault.

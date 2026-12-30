@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { flightSchedules, flights } from "../db/schema.ts";
 import { type AirportCode, HUB, resolveAirport } from "./airports.ts";
@@ -185,13 +185,26 @@ export async function searchFlights(
         eq(flightSchedules.destination, destination.code),
         gte(flights.departsAt, dayStart),
         lt(flights.departsAt, dayStart + DAY_MS),
-        gt(flights.departsAt, now),
-        eq(flights.status, "scheduled"),
-        gte(flights.seatsLeft, passengers),
+        onSale(now, passengers),
       ),
     )
     .orderBy(asc(flights.departsAt));
   return ok(rows.map((row) => toFlightView(row, now)));
+}
+
+const onSale = (now: number, passengers: number) =>
+  and(
+    gt(flights.departsAt, now),
+    eq(flights.status, "scheduled"),
+    gte(flights.seatsLeft, passengers),
+  );
+
+/** Those of the flights that can still be bought, earliest first. */
+export async function findFlightsOnSale(db: Db, ids: string[], now: number): Promise<FlightView[]> {
+  const rows = await selectFlights(db)
+    .where(and(inArray(flights.id, ids), onSale(now, 1)))
+    .orderBy(asc(flights.departsAt));
+  return rows.map((row) => toFlightView(row, now));
 }
 
 /** Every flight that leaves or reaches the hub on a date, sold out and cancelled ones included. */

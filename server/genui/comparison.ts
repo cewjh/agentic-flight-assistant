@@ -60,7 +60,7 @@ export type ComparisonSpec = {
 export function parseComparison(
   input: {
     root: string;
-    elements: { id: string; type: string; props?: object; children?: string[] }[];
+    elements: { id: string; type: string; props?: object | null; children?: string[] | null }[];
   },
   flightIds: string[],
 ): ComparisonSpec | null {
@@ -69,9 +69,9 @@ export function parseComparison(
   const spec: ComparisonSpec = {
     root,
     elements: Object.fromEntries(
-      elements.map(({ id, type, props = {}, children = [] }) => [
+      elements.map(({ id, type, props, children }) => [
         id,
-        { type, props: { ...props }, children },
+        { type, props: { ...props }, children: children ?? [] },
       ]),
     ),
   };
@@ -81,6 +81,11 @@ export function parseComparison(
   // two parents and the root has none.
   const children = elements.flatMap((element) => element.children ?? []);
   if (new Set(children).size !== children.length || children.includes(root)) return null;
+  // A part nobody links to would silently be missing. `hasOwn`: "constructor" is not a part.
+  if (children.length !== Object.keys(spec.elements).length - 1) return null;
+  if (![root, ...children].every((id) => Object.hasOwn(spec.elements, id))) return null;
+  // Highlights alone draw nothing when all flights are equal.
+  if (!elements.some(({ type }) => type === "Table" || type === "FareRules")) return null;
 
   for (const element of Object.values(spec.elements)) {
     // Validation lets extra props through; parsing drops them.

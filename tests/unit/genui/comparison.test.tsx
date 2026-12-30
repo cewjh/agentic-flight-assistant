@@ -15,6 +15,8 @@ const parse = (elements: Elements, root = "page") => parseComparison({ root, ele
 const page = (...children: string[]) => ({ id: "page", type: "Stack", children });
 const table = (id = "table") => ({ id, type: "Table", props: { rows: ["basicPrice"] } });
 
+const MANY = Array.from({ length: 12 }, (_, i) => `t${i}`);
+
 describe("the layout", () => {
   test("keeps known parts and drops everything the catalog does not know", () => {
     const spec = parse([page("table"), { ...table(), props: { rows: ["date"], price: "1 TL" } }]);
@@ -26,6 +28,15 @@ describe("the layout", () => {
     expect(JSON.stringify(spec)).not.toContain("1 TL");
   });
 
+  test("accepts null where a model leaves a field empty", () => {
+    expect(
+      parse([
+        { ...page("table"), props: null },
+        { ...table(), children: null },
+      ]),
+    ).not.toBeNull();
+  });
+
   test.each<[string, Elements]>([
     ["is empty", []],
     ["has no root", [table()]],
@@ -35,7 +46,13 @@ describe("the layout", () => {
     ["contains itself", [page("page")]],
     ["has a loop", [page("a"), { ...page("b"), id: "a" }, { ...page("a"), id: "b" }]],
     ["shows a part twice", [page("table", "table"), table()]],
-    ["is too large", [page(), ...Array.from({ length: 12 }, (_, i) => table(`t${i}`))]],
+    ["leaves a part out", [page(), table()]],
+    [
+      "shows no flight at all",
+      [page("x"), { id: "x", type: "Highlight", props: { by: "latest" } }],
+    ],
+    ["names a part after an object method", [page("constructor"), table()]],
+    ["is too large", [page(...MANY), ...MANY.map((id) => table(id))]],
     [
       "names a flight that is not compared",
       [page("x"), { id: "x", type: "FareRules", props: { flightId: "f9" } }],

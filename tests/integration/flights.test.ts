@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { flightSchedules, flights } from "../../server/db/schema.ts";
 import {
+  findFlightsOnSale,
   generateFlights,
   getFlightStatus,
   listDay,
@@ -64,6 +65,20 @@ describe("generateFlights", () => {
     expect(new Set(first.map((f) => f.priceBasic)).size).toBeGreaterThan(10);
     expect(first.every((f) => f.priceBasic % 100 === 0 && f.priceFlex > f.priceBasic)).toBe(true);
   });
+});
+
+test("only flights that can still be bought are compared", async () => {
+  const found = await searchFlights(
+    db,
+    { origin: "AKK", destination: "IST", date: "2027-01-12" },
+    NOW,
+  );
+  const [first, second, third] = found.ok ? found.data.map((flight) => flight.id) : [];
+  if (!first || !second || !third) throw new Error("three flights expected");
+  await db.update(flights).set({ status: "cancelled" }).where(eq(flights.id, first));
+  await db.update(flights).set({ seatsLeft: 0 }).where(eq(flights.id, second));
+  const onSale = await findFlightsOnSale(db, [first, second, third], NOW);
+  expect(onSale.map((flight) => flight.id)).toEqual([third]);
 });
 
 describe("searchFlights", () => {

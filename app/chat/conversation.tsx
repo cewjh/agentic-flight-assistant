@@ -98,7 +98,8 @@ const writesDone = (messages: ChatMessage[]) =>
       (part) =>
         isToolPart(part) &&
         isWritePart(part) &&
-        ((part.state === "output-available" && part.output.ok) || part.state === "output-error"),
+        ((part.state === "output-available" && part.output.ok) ||
+          (part.state === "output-error" && part.approval?.approved)),
     ).length;
 
 export function Conversation({

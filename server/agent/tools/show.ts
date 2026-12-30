@@ -1,8 +1,6 @@
 import { tool } from "ai";
-import { inArray } from "drizzle-orm";
 import { z } from "zod";
-import { flights as flightTable } from "../../db/schema.ts";
-import { selectFlights, toFlightView } from "../../domain/flights.ts";
+import { findFlightsOnSale } from "../../domain/flights.ts";
 import { fail, ok } from "../../domain/result.ts";
 import { findHighlights, HIGHLIGHTS, parseComparison, ROWS } from "../../genui/comparison.ts";
 import { describeOffer } from "../format.ts";
@@ -22,8 +20,8 @@ const element = z.object({
       rows: z.array(z.enum(ROWS)).optional().describe("Table only, in the order to show"),
       flightId: z.string().optional().describe("FareRules only"),
     })
-    .optional(),
-  children: z.array(z.string()).optional().describe("Stack only: ids of its elements, in order"),
+    .nullish(),
+  children: z.array(z.string()).nullish().describe("Stack only: ids of its elements, in order"),
 });
 
 export function showTools(context: ToolContext) {
@@ -38,12 +36,9 @@ export function showTools(context: ToolContext) {
       }),
       execute: ({ flightIds, ...layout }) =>
         runTool(context, "show_comparison", async (now) => {
-          const rows = await selectFlights(context.db).where(inArray(flightTable.id, flightIds));
-          const flights = rows
-            .map((row) => toFlightView(row, now))
-            .sort((a, b) => a.departsAt - b.departsAt);
+          const flights = await findFlightsOnSale(context.db, flightIds, now);
           if (flights.length === 0) {
-            return fail("FLIGHT_NOT_FOUND", "None of these flights exist.", {
+            return fail("FLIGHT_NOT_FOUND", "None of these flights is on sale.", {
               nextStep: "Search for flights and use their flightId values.",
             });
           }
