@@ -19,6 +19,7 @@ import { db, freshDatabase, NOW } from "./setup.ts";
 
 beforeEach(freshDatabase);
 
+const noAgent = async () => {};
 const FLIGHT = "YLK101-2027-01-11";
 /** Eight days after the sessions were last seen. */
 const LATER = NOW + 8 * DAY_MS;
@@ -116,7 +117,7 @@ describe("the daily job", () => {
     const count = await db.$count(flights);
     await touch("bob", LATER);
 
-    await runDailyJob(db, LATER);
+    await runDailyJob(db, LATER, noAgent);
 
     expect(await db.$count(flights)).toBeGreaterThan(count);
     expect(await ids()).toEqual(["bob"]);
@@ -129,7 +130,7 @@ describe("the daily job", () => {
       .mockRejectedValueOnce(new Error("boom"))
       .mockImplementation(batch);
 
-    await expect(runDailyJob(db, LATER)).rejects.toThrow("The daily job failed.");
+    await expect(runDailyJob(db, LATER, noAgent)).rejects.toThrow("The daily job failed.");
 
     spy.mockRestore();
     expect(await ids()).toEqual([]);
@@ -143,11 +144,19 @@ describe("the daily job", () => {
       )
       .run();
 
-    await expect(runDailyJob(db, LATER)).rejects.toThrow("The daily job failed.");
+    await expect(runDailyJob(db, LATER, noAgent)).rejects.toThrow("The daily job failed.");
 
     expect(await db.$count(flights)).toBeGreaterThan(count);
     expect(await ids()).toEqual(["alice", "bob"]);
   });
+});
+
+test("a session stays when its conversation cannot be deleted", async () => {
+  const failing = async (id: string) => {
+    if (id === "alice") throw new Error("agent unreachable");
+  };
+  await expect(runDailyJob(db, LATER, failing)).rejects.toThrow("The daily job failed.");
+  expect(await ids()).toEqual(["alice"]);
 });
 
 test("the cron trigger runs the daily job", async () => {

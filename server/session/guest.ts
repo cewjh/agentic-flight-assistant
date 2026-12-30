@@ -101,12 +101,18 @@ export function isSameOrigin(request: Request): boolean {
   return request.headers.get("Origin") === new URL(request.url).origin;
 }
 
-/** Guard for the chat connection: returns the session, or the response that refuses it. */
+/**
+ * Guard for the chat: returns the session, or the response that refuses it. Browsers send no
+ * `Origin` when a page reads from its own site, so only plain reads may lack it.
+ */
 export async function authorizeAgentRequest(
   request: Request,
   db: Db,
   now: number,
 ): Promise<Session | Response> {
-  if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
+  const isRead = request.method === "GET" && !request.headers.has("Upgrade");
+  if (!(isRead && !request.headers.has("Origin")) && !isSameOrigin(request)) {
+    return new Response("Forbidden", { status: 403 });
+  }
   return (await getSession(request, db, now)) ?? new Response("Unauthorized", { status: 401 });
 }

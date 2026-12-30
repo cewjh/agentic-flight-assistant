@@ -239,10 +239,19 @@ describe("authorizeAgentRequest", () => {
       return result instanceof Response ? result.status : result;
     };
 
-    expect(await status(get(cookie, ORIGIN))).toEqual({ id });
-    expect(await status(get(cookie))).toBe(403);
+    const upgrade = (request: Request) => {
+      request.headers.set("Upgrade", "websocket");
+      return request;
+    };
+
+    expect(await status(upgrade(get(cookie, ORIGIN)))).toEqual({ id });
+    expect(await status(upgrade(get(cookie)))).toBe(403);
+    expect(await status(upgrade(get(cookie, "https://evil.test")))).toBe(403);
+    expect(await status(upgrade(get(cookie, "null")))).toBe(403);
+    expect(await status(upgrade(get(undefined, ORIGIN)))).toBe(401);
+    // Browsers send no Origin when a page reads from its own site.
+    expect(await status(get(cookie))).toEqual({ id });
     expect(await status(get(cookie, "https://evil.test"))).toBe(403);
-    expect(await status(get(undefined, ORIGIN))).toBe(401);
   });
 });
 

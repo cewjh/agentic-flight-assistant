@@ -1,18 +1,23 @@
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
 
 import * as entrypoint from "./workers/app.ts" with { type: "cf-worker" };
 
+const worker = defineWorker({
+  name: "flight-assistant",
+  entrypoint,
+  compatibilityDate: "2026-12-17",
+  compatibilityFlags: ["nodejs_compat"],
+  observability: {
+    enabled: true,
+    logs: { enabled: true },
+    traces: { enabled: true, headSamplingRate: 1 },
+  },
+  exports: { FlightAgent: exports.durableObject({ storage: "sqlite" }) },
+});
+
 export default defineConfig({
   worker: {
-    name: "flight-assistant",
-    entrypoint,
-    compatibilityDate: "2026-12-17",
-    compatibilityFlags: ["nodejs_compat"],
-    observability: {
-      enabled: true,
-      logs: { enabled: true },
-      traces: { enabled: true, headSamplingRate: 1 },
-    },
+    ...worker,
     env: {
       // Placeholder ID until the database is created for the first deploy. `cf d1 migrations
       // apply --local` accepts only an ID, so `db:migrate:local` in package.json repeats it.
@@ -20,6 +25,8 @@ export default defineConfig({
       // Cloudflare's test key, which always passes. The live key replaces it at the first deploy.
       TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
       TURNSTILE_SECRET_KEY: bindings.secret(),
+      GEMINI_API_KEY: bindings.secret(),
+      FlightAgent: bindings.durableObject({ worker, exportName: "FlightAgent" }),
     },
     // 00:10 in Istanbul.
     triggers: [triggers.scheduled({ schedule: "10 21 * * *" })],

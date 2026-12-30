@@ -16,8 +16,9 @@ export default defineConfig({
             miniflare: {
               bindings: {
                 TEST_MIGRATIONS: await readD1Migrations("./migrations"),
-                // A dummy value: tests replace Siteverify and must not depend on .dev.vars.
+                // Dummy values: tests never leave the machine and must not depend on .dev.vars.
                 TURNSTILE_SECRET_KEY: "test-secret",
+                GEMINI_API_KEY: "unused",
               },
             },
           })),
