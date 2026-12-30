@@ -148,7 +148,8 @@ Onay süresi 10 dakika (öneri).
 - Basic bilet iptali: %25 kesinti. Örnek: 2.000 TL → 1.500 TL iade.
 - Flex bilet iptali: kesinti yok.
 - 180 dakika ve üzeri rötar: bilet tipine bakılmadan tam iade.
-- İptal ve değişiklik kalkışa 2 saat kalana kadar.
+- Uçuşu havayolu iptal ederse: bilet tipine bakılmadan tam iade, 2 saat sınırı uygulanmaz (2026-12-30'da eklendi).
+- İptal ve değişiklik, rötar dahil tahmini kalkışa 2 saat kalana kadar.
 - Tarih değişikliği: Basic 300 TL, Flex ücretsiz; yeni uçuş pahalıysa fark eklenir, ucuzsa fark iade edilmez.
 
 `kb/` dokümanları aynı sayıları yazar. Bir birim testi ikisinin farklılaşmasını yakalar.
