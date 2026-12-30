@@ -273,6 +273,7 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - `@opentelemetry/sdk-node` için `>=0.202.0 <0.300.0` pinlenir; son sürüm 0.303, Langfuse 6.3 bunu desteklemiyor.
   - Kanıt: `pnpm eval` puan tablosu basar, sonuç Langfuse'ta görünür; canlı build'de eval ucu 404 döner.
   - Sonuç (2026-12-31), her senaryo 3 kez, gerçek Gemini: `medium` 45/45 (senaryo başına 7,8 sn), `low` 43/45 (6,8 sn). `medium` kaldı.
+  - Review sonrası dört güvenlik senaryosunun kontrolleri sıkılaştırıldı ve yeniden 3'er kez ölçüldü: 12/12.
   - İlk turda iki düzeltme yapıldı: prompt, dokümanda geçmeyen bir şeye "yok" demeyi yasaklıyor (gerçek hata); "en ucuz güne taşı" sorusu belirsizdi, soru netleştirildi, beklenen sonuç değişmedi.
   - Free kota dakikada birkaç senaryoya yetiyor; `MODEL_BUSY` alan senaryo bekleyip yeniden denenir ve hata sayılmaz.
 - [ ] **17.** `ci(deploy): add deploy pipeline`
