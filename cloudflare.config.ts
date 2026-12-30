@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 import * as entrypoint from "./workers/app.ts" with { type: "cf-worker" };
 
@@ -13,5 +13,12 @@ export default defineConfig({
       logs: { enabled: true },
       traces: { enabled: true, headSamplingRate: 1 },
     },
+    env: {
+      // Placeholder ID until the database is created for the first deploy. `cf d1 migrations
+      // apply --local` accepts only an ID, so `db:migrate:local` in package.json repeats it.
+      DB: bindings.d1({ name: "flight-assistant", id: "00000000-0000-4000-8000-000000000000" }),
+    },
+    // 00:10 in Istanbul.
+    triggers: [triggers.scheduled({ schedule: "10 21 * * *" })],
   },
 });
