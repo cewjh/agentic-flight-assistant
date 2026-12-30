@@ -15,6 +15,12 @@ export default {
     if (new URL(request.url).pathname.startsWith("/agents/")) {
       return handleAgentRequest(request, env);
     }
+    if (import.meta.env.MODE === "eval") {
+      const { EVAL_STATE_PATH, readEvalState } = await import("../server/agent/eval-hooks.ts");
+      if (new URL(request.url).pathname === EVAL_STATE_PATH) {
+        return Response.json(await readEvalState(createDb(env.DB)));
+      }
+    }
     return requestHandler(request);
   },
   async scheduled(controller, env) {

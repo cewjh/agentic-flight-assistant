@@ -1,0 +1,19 @@
+// The site with an empty database of its own. `pnpm dev:fake` uses the scripted model and test
+// secrets; `pnpm eval` starts it with "eval", which keeps the real model and .dev.vars.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, rmSync } from "node:fs";
+
+const mode = process.argv[2] === "eval" ? "eval" : "fake";
+const port = mode === "eval" ? 5175 : 5174;
+const STATE = `.wrangler/${mode}`;
+const DATABASE = "00000000-0000-4000-8000-000000000000";
+
+if (mode === "fake") copyFileSync(".dev.vars.fake.example", ".dev.vars.fake");
+rmSync(STATE, { recursive: true, force: true });
+for (const command of [
+  `pnpm cf d1 migrations apply ${DATABASE} --local --persist-to ${STATE}`,
+  `pnpm react-router dev --mode ${mode} --port ${port} --strictPort`,
+]) {
+  const { status } = spawnSync(command, { stdio: "inherit", shell: true });
+  if (status !== 0) process.exit(status ?? 1);
+}

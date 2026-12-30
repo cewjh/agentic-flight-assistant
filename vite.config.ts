@@ -12,8 +12,10 @@ export default defineConfig(({ command, isPreview, mode }) => ({
       // AI Search has no local version, so the dev server reaches the account. The build (which
       // prerenders through a preview server) and CI must run without a Cloudflare login.
       remoteBindings: command === "serve" && !isPreview && !process.env.CI,
-      // `pnpm dev:fake` starts from an empty database each time and leaves the usual one alone.
-      ...(mode === "fake" && { persistState: { path: ".wrangler/fake" } }),
+      // `pnpm dev:fake` and `pnpm eval` start from an empty database and leave the usual one alone.
+      ...((mode === "fake" || mode === "eval") && {
+        persistState: { path: `.wrangler/${mode}` },
+      }),
     }),
   ],
   resolve: { tsconfigPaths: true },

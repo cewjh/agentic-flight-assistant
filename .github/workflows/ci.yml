@@ -25,7 +25,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
-      # The scripted model is for tests and `vite --mode fake` only.
-      - run: test -d .cloudflare/output && ! grep -rl MockLanguageModel --include=*.js .cloudflare/output
+      # The scripted model and the eval endpoint must not reach the live site.
+      - run: test -d .cloudflare/output && ! grep -rlE "MockLanguageModel|__eval/" --include=*.js .cloudflare/output
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e

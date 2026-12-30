@@ -3,3 +3,4 @@ allowBuilds:
   esbuild: true
   sharp: false
   core-js-pure: false
+  protobufjs: false

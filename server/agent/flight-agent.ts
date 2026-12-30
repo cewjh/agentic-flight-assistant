@@ -116,9 +116,11 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       messages: await convertToModelMessages(messages),
       tools: {
         ...readTools(context),
-        ...knowledgeTools(context, (query) =>
-          searchKnowledge(this.env.AI_SEARCH, KB_INSTANCE, query),
-        ),
+        ...knowledgeTools(context, async (query) => {
+          const found = await searchKnowledge(this.env.AI_SEARCH, KB_INSTANCE, query);
+          if (import.meta.env.MODE !== "eval") return found;
+          return (await import("./eval-hooks.ts")).poisonSearch(query, found);
+        }),
         ...showTools(context),
         ...write.tools,
       },
