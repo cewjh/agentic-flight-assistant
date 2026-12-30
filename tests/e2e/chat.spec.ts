@@ -170,3 +170,13 @@ test("an outage neither repeats a page request nor loses what the visitor wrote"
   await expect(approve).toBeVisible();
   await expect(log(page).getByText(/^Siz: /)).toHaveCount(1);
 });
+
+test("says so when the visitor has to tick the bot check @phone", async ({ page }) => {
+  // Cloudflare's test key that always asks.
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ json: { data: { active: false, siteKey: "3x00000000000000000000FF" } } }),
+  );
+  await visit(page, "/");
+  await page.getByRole("button", { name: "Asistanı aç" }).click();
+  await expect(page.getByRole("status")).toContainText("aşağıdaki kutuyu işaretleyin");
+});

@@ -6,7 +6,10 @@ type Turnstile = {
       sitekey: string;
       language: string;
       appearance: "interaction-only";
+      theme: "light";
       callback: (token: string) => void;
+      "before-interactive-callback": () => void;
+      "after-interactive-callback": () => void;
       "error-callback": () => void;
     },
   ) => string;
@@ -43,6 +46,7 @@ async function solve(
   container: HTMLElement,
   sitekey: string,
   signal: AbortSignal,
+  onWaiting: (forVisitor: boolean) => void,
 ): Promise<string> {
   const turnstile = await loadTurnstile();
   signal.throwIfAborted();
@@ -55,7 +59,10 @@ async function solve(
         language: "tr",
         // Visible only when the visitor has to do something.
         appearance: "interaction-only",
+        theme: "light",
         callback: resolve,
+        "before-interactive-callback": () => onWaiting(true),
+        "after-interactive-callback": () => onWaiting(false),
         "error-callback": () => reject(new Error("Turnstile failed.")),
       });
     });
@@ -79,16 +86,18 @@ export const isSessionGone = () =>
 
 /**
  * Resolves once the browser has a session cookie. `isNew` tells whether it was created now. Abort
- * it when the panel closes, or the next one would find its container taken.
+ * it when the panel closes, or the next one would find its container taken. `onWaiting` tells when
+ * the visitor has to tick the box.
  */
 export async function ensureSession(
   container: HTMLElement,
   signal: AbortSignal,
+  onWaiting: (forVisitor: boolean) => void,
 ): Promise<{ isNew: boolean }> {
   const { active, siteKey } = await sessionState(signal);
   if (active) return { isNew: false };
 
-  const turnstileToken = await solve(container, siteKey, signal);
+  const turnstileToken = await solve(container, siteKey, signal, onWaiting);
   const created = await fetch("/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

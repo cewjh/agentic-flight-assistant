@@ -26,6 +26,7 @@ export default function ChatPanel({
   onClose: () => void;
 }) {
   const [session, setSession] = useState<"opening" | "ready" | "failed">("opening");
+  const [mustConfirm, setMustConfirm] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const check = useRef<HTMLDivElement>(null);
   const { revalidate } = useRevalidator();
@@ -34,7 +35,7 @@ export default function ChatPanel({
   useEffect(() => {
     if (!check.current) return;
     const abort = new AbortController();
-    ensureSession(check.current, abort.signal)
+    ensureSession(check.current, abort.signal, setMustConfirm)
       .then(({ isNew }) => {
         // A new session comes with sample tickets, which the page shows even if the chat is closed.
         if (isNew) revalidate();
@@ -65,6 +66,7 @@ export default function ChatPanel({
 
   const connect = useCallback(() => {
     setSession("opening");
+    setMustConfirm(false);
     setAttempt((n) => n + 1);
   }, []);
   // Starting over throws the draft away, so it happens only when the session has really ended.
@@ -98,7 +100,9 @@ export default function ChatPanel({
       ) : (
         <div className="grow">
           {session === "opening" ? (
-            <Connecting />
+            <Connecting>
+              {mustConfirm ? "Sohbete başlamak için aşağıdaki kutuyu işaretleyin." : undefined}
+            </Connecting>
           ) : (
             <div className="p-4" role="alert">
               <p>
