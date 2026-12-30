@@ -145,12 +145,12 @@ describe("preparing", () => {
     });
 
     expect(await attempt(book("nope"))).toBe("FLIGHT_NOT_FOUND");
-    expect(await attempt(book("YLK101-2027-01-10"))).toBe("FLIGHT_DEPARTED");
+    expect(await attempt(book("YLK101-2027-01-10"))).toBe("SALES_CLOSED");
     expect(await attempt({ ...book(), passengerName: "  " } as Action)).toBe("INVALID_INPUT");
     expect(await attempt(change(FLIGHT))).toBe("SAME_FLIGHT");
     expect(await attempt(change("YLK201-2027-01-11"))).toBe("ROUTE_MISMATCH");
     expect(await attempt(change("YLK102-2027-01-11"))).toBe("ROUTE_MISMATCH");
-    expect(await attempt(change("YLK101-2027-01-09"))).toBe("FLIGHT_DEPARTED");
+    expect(await attempt(change("YLK101-2027-01-09"))).toBe("SALES_CLOSED");
 
     // The booked flight leaves at 07:00.
     const cutoff = Date.parse("2027-01-11T05:00:00+03:00");
@@ -344,6 +344,52 @@ describe("committing", () => {
     expect(codeOf(await commitPendingAction(db, alice("t1"), NOW))).toBe("ok");
   });
 
+  test("a Flex ticket is sold and refunded at the Flex price", async () => {
+    const { priceFlex } = await flight(FLIGHT);
+    await prepare(alice("t1"), { ...book(), fareType: "flex" } as Action);
+    const bought = await commitPendingAction(db, alice("t1"), NOW);
+    if (!bought.ok) throw new Error(bought.code);
+    const { bookingCode } = bought.data;
+    expect(bought.data.amountDue).toBe(priceFlex);
+    expect(await bookingByCode(bookingCode)).toMatchObject({ pricePaid: priceFlex });
+
+    await prepare(alice("t2"), { kind: "cancel", bookingCode });
+    expect(await commitPendingAction(db, alice("t2"), NOW)).toEqual({
+      ok: true,
+      data: { kind: "cancel", bookingCode, refund: priceFlex, amountDue: 0 },
+    });
+    expect((await allPending()).map((row) => row.amount)).toEqual([priceFlex, priceFlex]);
+  });
+
+  test("a change reports and stores the approved amount", async () => {
+    const bookingCode = await bookFor("alice");
+    const { priceBasic } = await flight(FLIGHT);
+    await db
+      .update(flights)
+      .set({ priceBasic: priceBasic + 10_000 })
+      .where(eq(flights.id, LATER));
+    await prepare(alice("t1"), { kind: "change", bookingCode, newFlightId: LATER });
+
+    expect(await commitPendingAction(db, alice("t1"), NOW)).toEqual({
+      ok: true,
+      data: { kind: "change", bookingCode, refund: 0, amountDue: 40_000 },
+    });
+    expect((await allPending()).find((row) => row.kind === "change")?.amount).toBe(40_000);
+  });
+
+  test("the cutoff counts from the delayed departure", async () => {
+    const bookingCode = await bookFor("alice");
+    // 07:00 becomes 08:00, so the window closes at 06:00.
+    await db.update(flights).set({ delayMin: 60 }).where(eq(flights.id, FLIGHT));
+    const cutoff = Date.parse("2027-01-11T06:00:00+03:00");
+    const cancel: Action = { kind: "cancel", bookingCode };
+
+    const late = await preparePendingAction(db, { ...alice("t1"), action: cancel }, cutoff + 1);
+    expect(codeOf(late)).toBe("DEADLINE_PASSED");
+    await prepare(alice("t2"), cancel, cutoff);
+    expect(codeOf(await commitPendingAction(db, alice("t2"), cutoff))).toBe("ok");
+  });
+
   test("a flight the airline cancelled is refunded in full, even after the cutoff", async () => {
     const code = await bookFor("alice");
     const { priceBasic } = await flight(FLIGHT);
@@ -418,13 +464,13 @@ describe("committing", () => {
  * batch, so these tests prove that the batch protects itself.
  */
 describe("a change between the check and the batch", () => {
-  async function commitAfter(change: () => Promise<unknown>) {
+  async function commitAfter(change: () => Promise<unknown>, now = NOW) {
     const batch = db.$client.batch.bind(db.$client);
     const spy = vi.spyOn(db.$client, "batch").mockImplementationOnce(async (statements) => {
       await change();
       return batch(statements);
     });
-    const result = await commitPendingAction(db, alice("t1"), NOW);
+    const result = await commitPendingAction(db, alice("t1"), now);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
     return codeOf(result);
@@ -473,6 +519,48 @@ describe("a change between the check and the batch", () => {
     expect(result).toBe("REFUND_CHANGED");
     expect(await bookingByCode(code)).toMatchObject({ status: "active", version: 1 });
     expect(await receipts()).toBe(1);
+  });
+
+  test.each([
+    ["price", { priceBasic: 123_400 }, "PRICE_CHANGED"],
+    ["last seat", { seatsLeft: 0 }, "NO_SEATS"],
+    ["status", { status: "cancelled" as const }, "FLIGHT_CANCELLED"],
+  ])("change: new flight's %s", async (_, change, expected) => {
+    const code = await bookFor("alice");
+    await prepare(alice("t1"), { kind: "change", bookingCode: code, newFlightId: LATER });
+    const before = await seats(FLIGHT);
+
+    expect(
+      await commitAfter(() => db.update(flights).set(change).where(eq(flights.id, LATER))),
+    ).toBe(expected);
+
+    expect(await bookingByCode(code)).toMatchObject({ flightId: FLIGHT, version: 1 });
+    expect(await seats(FLIGHT)).toBe(before);
+    expect(await receipts()).toBe(1);
+  });
+
+  test("change: the current flight's delay shrinks past the cutoff", async () => {
+    const code = await bookFor("alice");
+    await db.update(flights).set({ delayMin: 60 }).where(eq(flights.id, FLIGHT));
+    const now = Date.parse("2027-01-11T05:30:00+03:00");
+    await prepare(alice("t1"), { kind: "change", bookingCode: code, newFlightId: LATER }, now);
+
+    const result = await commitAfter(
+      () => db.update(flights).set({ delayMin: 0 }).where(eq(flights.id, FLIGHT)),
+      now,
+    );
+
+    expect(result).toBe("DEADLINE_PASSED");
+    expect(await bookingByCode(code)).toMatchObject({ flightId: FLIGHT, version: 1 });
+  });
+
+  test("a rejection that arrives first wins", async () => {
+    await prepare(alice("t1"), book());
+    expect(await commitAfter(() => rejectPendingAction(db, alice("t1"), NOW))).toBe(
+      "ACTION_REJECTED",
+    );
+    expect(await allBookings()).toEqual([]);
+    expect(await receipts()).toBe(0);
   });
 
   test("change: booking version", async () => {
@@ -572,4 +660,21 @@ describe("sample bookings", () => {
     expect(await allPending()).toEqual([]);
     expect(await db.select({ n: count() }).from(actionReceipts).get()).toEqual({ n: 0 });
   });
+});
+
+test("a delayed flight counts as upcoming until it really leaves", async () => {
+  await createSampleBookings(db, "alice", NOW);
+  const upcoming = async (time: string) => {
+    const result = await listBookings(db, { sessionId: "alice" }, Date.parse(time));
+    return result.ok && result.data.map((b) => b.flight.id);
+  };
+  // Scheduled 12:30, expected 15:45.
+  expect(await upcoming("2027-01-11T13:00:00+03:00")).toContain("YLK103-2027-01-11");
+  expect(await upcoming("2027-01-11T15:46:00+03:00")).not.toContain("YLK103-2027-01-11");
+});
+
+test("sample bookings use the Istanbul date, not the UTC date", async () => {
+  // Already 11 January, 00:10, in Istanbul.
+  await createSampleBookings(db, "alice", Date.parse("2027-01-10T21:10:00Z"));
+  expect((await allBookings()).map((b) => b.flightId)).toContain("YLK103-2027-01-12");
 });

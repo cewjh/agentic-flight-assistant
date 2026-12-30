@@ -4,7 +4,7 @@ export type ErrorCode =
   | "INVALID_INPUT"
   | "FLIGHT_NOT_FOUND"
   | "FLIGHT_CANCELLED"
-  | "FLIGHT_DEPARTED"
+  | "SALES_CLOSED"
   | "NO_SEATS"
   | "SAME_FLIGHT"
   | "ROUTE_MISMATCH"

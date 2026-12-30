@@ -89,7 +89,8 @@ function sellableFlight(row: FlightRow | undefined, now: number): Result<FlightR
     return fail("FLIGHT_CANCELLED", "That flight is cancelled.", { nextStep });
   }
   if (row.flight.departsAt <= now) {
-    return fail("FLIGHT_DEPARTED", "That flight has already departed.", { nextStep });
+    // Sales close at the scheduled time, so a delayed flight may still be on the ground.
+    return fail("SALES_CLOSED", "Ticket sales for that flight are closed.", { nextStep });
   }
   if (row.flight.seatsLeft < 1) return fail("NO_SEATS", "That flight is full.", { nextStep });
   return ok(row);
@@ -260,7 +261,12 @@ function existingView(db: Db, row: PendingRow, sessionId: string, now: number) {
   return toView(db, row, now).then(ok);
 }
 
-/** Idempotent per tool call: the SDK calls it again after the user approves. */
+/**
+ * Idempotent per tool call: the SDK calls it again after the user approves.
+ *
+ * A pending row is all that commitPendingAction() needs, so the caller may skip the approval only
+ * for a returned failure. If this throws, a row may already exist: deny the call, never run it.
+ */
 export async function preparePendingAction(
   db: Db,
   input: Key & { action: Action },

@@ -1,3 +1,5 @@
+import { createScheduledController } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -12,6 +14,7 @@ import { commitPendingAction, preparePendingAction } from "../../server/domain/p
 import { DAY_MS } from "../../server/domain/time.ts";
 import { deleteExpiredSessions, findExpiredSessions } from "../../server/session/cleanup.ts";
 import { runDailyJob } from "../../server/session/daily.ts";
+import worker from "../../workers/app.ts";
 import { db, freshDatabase, NOW } from "./setup.ts";
 
 beforeEach(freshDatabase);
@@ -145,4 +148,12 @@ describe("the daily job", () => {
     expect(await db.$count(flights)).toBeGreaterThan(count);
     expect(await ids()).toEqual(["alice", "bob"]);
   });
+});
+
+test("the cron trigger runs the daily job", async () => {
+  await db.delete(flights);
+  const controller = createScheduledController({ scheduledTime: LATER, cron: "10 21 * * *" });
+  await worker.scheduled(controller, env);
+  expect(await db.$count(flights)).toBeGreaterThan(0);
+  expect(await ids()).toEqual([]);
 });

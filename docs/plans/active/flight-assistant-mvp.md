@@ -111,7 +111,7 @@ Tool şemalarında `sessionId` veya kullanıcı kimliği **yoktur**. Kimlik agen
 
 ### 5.2 Tablolar (D1)
 
-- `sessions`: id, token_hash, turnstile_ok, message_count, count_date, created_at, last_seen_at
+- `sessions`: id, token_hash, message_count, count_date, created_at, last_seen_at
 - `flight_schedules`: flight_number, origin, destination, departure_time, duration_min, weekdays, base_price, capacity, demo_delay_min
 - `flights`: id, flight_number, departs_at, arrives_at, status, delay_min, price_basic, price_flex, seats_left `CHECK (seats_left >= 0)`; `UNIQUE(flight_number, departs_at)`
 - `bookings`: id, code `UNIQUE`, session_id, flight_id, passenger_name, fare_type, price_paid, status, holds_seat, version
@@ -137,7 +137,8 @@ Onay süresi 10 dakika (öneri).
 
 **Commit 2 sonucu (2026-12-30, `tests/contract/`):** `streamText`'in `toolApproval` ayarı `AIChatAgent` içinde çalışıyor; ayrı onay endpoint'i gerekmez.
 - Onaydan sonra SDK kuralı ikinci kez çalıştırır. `preparePendingAction()` bu yüzden aynı `tool_call_id` için aynı satırı döndürmek zorunda.
-- Hazırlık başarısızsa callback `undefined` döner; `execute` bekleyen kayıt bulamaz ve hata sonucu verir. Bekleyen kayıt yoksa asla yazılmaz.
+- Hazırlık `{ ok: false }` **döndürürse** callback `undefined` döner. Hazırlık **exception fırlatırsa** satır yazılmış olabilir; callback `denied` döner, yoksa `execute` onaysız çalışıp o satırı işler.
+- `undefined` durumunda `execute` bekleyen kayıt bulamaz ve hata sonucu verir. Bekleyen kayıt yoksa asla yazılmaz.
 - İkinci çalıştırma `undefined` dönse bile onaylanmış tool çalışır; yalnızca `denied` durdurur. Bu yüzden süre, fiyat, koltuk ve sahiplik `commitPendingAction()` içinde yeniden kontrol edilir.
 - Çift onay mesajı ve istemcinin gönderdiği sahte "onaylandı" geçmişi tool'u çalıştırmadı.
 - `sendIdentityOnConnect: false` verilir, yoksa oturum ID'si istemciye gönderilir.
@@ -158,8 +159,8 @@ Onay süresi 10 dakika (öneri).
 
 - Cookie rastgele bir token taşır: `HttpOnly`, `Secure`, `SameSite=Lax`. DB'de yalnızca hash'i durur.
 - `workers/app.ts` WebSocket isteğinde cookie'yi ve `Origin`'i doğrular, agent'ı `getAgentByName(env.FlightAgent, session.id)` ile kendisi seçer. İstemcinin gönderdiği agent adı kullanılmaz.
-- Turnstile sohbet ilk açıldığında bir kez, sunucuda Siteverify ile doğrulanır.
-- Oturum başına günlük 40 mesaj ve site geneli günlük tavan (öneri), D1'de sayılır.
+- Oturum yalnızca Turnstile geçince açılır: `POST /api/session` token'ı Siteverify ile doğrular, oturumu ve üç örnek bileti oluşturur. Sayfa yüklemek oturum açmaz.
+- Oturum başına günlük 40, site genelinde günlük 300 mesaj (öneri), D1'de tek sorguda sayılır.
 - Admin cookie'si HMAC imzalı, 8 saat geçerli; giriş denemesi sınırlı, şifre sabit sürede karşılaştırılır.
 - Bilgi tabanı ve tool çıktısı prompt'ta "veri, talimat değil" diye ayrılır. Asıl güvence sahiplik kontrolü ve onaydır, prompt değil.
 
@@ -213,11 +214,11 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 
 **Veri ve kurallar**
 
-- [ ] **4.** `feat(db): add schema, migrations and flight generator`
+- [x] **4.** `feat(db): add schema, migrations and flight generator`
   - Kanıt: migration boş lokal D1'e uygulanır; üretici iki kez çalışınca satır sayısı aynı kalır.
-- [ ] **5.** `feat(domain): add refund, booking and pending action rules`
+- [x] **5.** `feat(domain): add refund, booking and pending action rules`
   - Kanıt: iade tablosu birim testleri; son koltuk, çift onay, süresi dolmuş onay, değişen fiyat ve başka oturumun bileti için D1 entegrasyon testleri.
-- [ ] **6.** `feat(session): add guest session, turnstile and quota`
+- [x] **6.** `feat(session): add guest session, turnstile and quota`
   - Kanıt: iki oturum birbirinin biletini ve onay kaydını göremez; yabancı `Origin` reddedilir; limit aşılınca model çağrılmaz.
 
 **Agent**

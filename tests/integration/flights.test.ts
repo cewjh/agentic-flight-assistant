@@ -40,11 +40,22 @@ describe("generateFlights", () => {
     expect(created).toBeLessThanOrEqual(SCHEDULES.length);
   });
 
-  test("prices depend on the date only", async () => {
+  test("uses the Istanbul date, not the UTC date", async () => {
+    await db.delete(flights);
+    // Already 11 January, 00:10, in Istanbul. This is when the cron runs.
+    await generateFlights(db, Date.parse("2027-01-10T21:10:00Z"));
+    const dates = (await db.select().from(flights)).map((f) => f.id.slice(-10)).sort();
+    expect([dates[0], dates.at(-1)]).toEqual(["2027-01-10", "2027-02-10"]);
+  });
+
+  test("prices do not depend on the day they are generated", async () => {
     const first = await db.select().from(flights).orderBy(flights.id);
     await db.delete(flights);
-    await generateFlights(db, NOW);
-    expect(await db.select().from(flights).orderBy(flights.id)).toEqual(first);
+    await generateFlights(db, NOW + DAY_MS);
+    const second = new Map((await db.select().from(flights)).map((f) => [f.id, f]));
+    const shared = first.filter((f) => second.has(f.id));
+    expect(shared.length).toBeGreaterThan(500);
+    expect(shared.map((f) => second.get(f.id))).toEqual(shared);
     expect(new Set(first.map((f) => f.priceBasic)).size).toBeGreaterThan(10);
     expect(first.every((f) => f.priceBasic % 100 === 0 && f.priceFlex > f.priceBasic)).toBe(true);
   });
