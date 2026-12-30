@@ -28,6 +28,14 @@ export type SessionDeps = {
   timeoutMs?: number;
 };
 
+/** GET /api/session: whether the browser has a session, and the key it needs to get one. */
+export async function handleSessionState(
+  request: Request,
+  { db, now, siteKey }: { db: Db; now: number; siteKey: string },
+): Promise<Response> {
+  return success({ active: Boolean(await getSession(request, db, now)), siteKey });
+}
+
 /** POST /api/session with `{ turnstileToken }`. The token is not needed for a valid session. */
 export async function handleSessionRequest(
   request: Request,

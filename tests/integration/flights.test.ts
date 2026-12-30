@@ -1,7 +1,12 @@
 import { count, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { flightSchedules, flights } from "../../server/db/schema.ts";
-import { generateFlights, getFlightStatus, searchFlights } from "../../server/domain/flights.ts";
+import {
+  generateFlights,
+  getFlightStatus,
+  listDay,
+  searchFlights,
+} from "../../server/domain/flights.ts";
 import { SCHEDULES } from "../../server/domain/schedule.ts";
 import { DAY_MS } from "../../server/domain/time.ts";
 import { db, freshDatabase, NOW } from "./setup.ts";
@@ -128,4 +133,30 @@ describe("getFlightStatus", () => {
     const result = await getFlightStatus(db, { flightNumber: "YLK 999", date: "2027-01-11" }, NOW);
     expect(result).toMatchObject({ ok: false, code: "FLIGHT_NOT_FOUND" });
   });
+});
+
+test("listDay shows every flight of the day at the hub, cancelled and full ones too", async () => {
+  const date = "2027-01-11";
+  await db
+    .update(flights)
+    .set({ status: "cancelled" })
+    .where(eq(flights.id, `YLK101-${date}`));
+  await db
+    .update(flights)
+    .set({ seatsLeft: 0 })
+    .where(eq(flights.id, `YLK201-${date}`));
+
+  const departures = await listDay(db, { date, direction: "departures" }, NOW);
+  expect(departures.map((f) => f.flightNumber).slice(0, 3)).toEqual([
+    "YLK 601",
+    "YLK 101",
+    "YLK 201",
+  ]);
+  expect(departures[1]?.status).toBe("cancelled");
+  expect(departures.every((f) => f.origin === "AKK")).toBe(true);
+
+  const arrivals = await listDay(db, { date, direction: "arrivals" }, NOW);
+  expect(arrivals.every((f) => f.destination === "AKK")).toBe(true);
+  const times = arrivals.map((f) => f.arrivesAt);
+  expect(times).toEqual(times.toSorted((a, b) => a - b));
 });

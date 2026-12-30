@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">
+  <title>Yelkovan</title>
+  <circle r="50" fill="#083d4a"/>
+  <g fill="#ffc83d">
+    <path d="M-8 4 C-12.0 -10.2 -8.8 -18.7 0 -34 C3.2 -20.4 8 -10.2 8 4 Z" transform="rotate(305)"/>
+    <path d="M-8 4 C-12.0 -12.9 -8.8 -23.7 0 -43 C3.2 -25.8 8 -12.9 8 4 Z" transform="rotate(60)"/>
+    <circle r="8"/>
+  </g>
+</svg>

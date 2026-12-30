@@ -1,11 +1,13 @@
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
 import type { EntryContext } from "react-router";
-import { type HandleErrorFunction, ServerRouter } from "react-router";
+import { type HandleErrorFunction, isRouteErrorResponse, ServerRouter } from "react-router";
 import { logError } from "../server/log.ts";
 
 export const handleError: HandleErrorFunction = (error, { request }) => {
-  if (!request.signal.aborted) logError("request failed", error);
+  // An unknown page is not a fault.
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  if (!request.signal.aborted && !notFound) logError("request failed", error);
 };
 
 export default async function handleRequest(

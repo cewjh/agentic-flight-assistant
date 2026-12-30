@@ -25,6 +25,7 @@
     "@ai-sdk/google": "4.0.149",
     "@ai-sdk/react": "4.0.218",
     "@cloudflare/ai-chat": "0.13.0",
+    "@fontsource-variable/archivo": "5.2.8",
     "agents": "0.38.1",
     "ai": "7.1.22",
     "drizzle-orm": "0.45.4",

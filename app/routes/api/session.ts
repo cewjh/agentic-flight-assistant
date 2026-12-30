@@ -1,9 +1,17 @@
 import { env } from "cloudflare:workers";
 import { createDb } from "../../../server/db/client.ts";
-import { handleSessionRequest } from "../../../server/session/http.ts";
+import { handleSessionRequest, handleSessionState } from "../../../server/session/http.ts";
 import type { Route } from "./+types/session";
 
-function handle({ request }: Route.ActionArgs | Route.LoaderArgs) {
+export function loader({ request }: Route.LoaderArgs) {
+  return handleSessionState(request, {
+    db: createDb(env.DB),
+    now: Date.now(),
+    siteKey: env.TURNSTILE_SITE_KEY,
+  });
+}
+
+export function action({ request }: Route.ActionArgs) {
   return handleSessionRequest(request, {
     db: createDb(env.DB),
     now: Date.now(),
@@ -12,6 +20,3 @@ function handle({ request }: Route.ActionArgs | Route.LoaderArgs) {
     fetch: (input, init) => fetch(input, init),
   });
 }
-
-// The loader only answers 405 to other methods.
-export { handle as action, handle as loader };

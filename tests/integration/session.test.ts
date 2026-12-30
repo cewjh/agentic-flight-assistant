@@ -12,7 +12,11 @@ import {
   hashToken,
   SESSION_TTL_MS,
 } from "../../server/session/guest.ts";
-import { handlePendingActionRequest, handleSessionRequest } from "../../server/session/http.ts";
+import {
+  handlePendingActionRequest,
+  handleSessionRequest,
+  handleSessionState,
+} from "../../server/session/http.ts";
 import { db, freshDatabase, NOW } from "./setup.ts";
 
 const ORIGIN = "https://demo.test";
@@ -189,10 +193,18 @@ describe("POST /api/session", () => {
   });
 
   test("the route answers other methods with 405", async () => {
-    const request = new Request(`${ORIGIN}/api/session`);
+    const request = new Request(`${ORIGIN}/api/session`, { method: "PUT" });
     const response = await sessionAction({ request } as Parameters<typeof sessionAction>[0]);
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("POST");
+  });
+
+  test("the state tells whether the browser has a session", async () => {
+    const { cookie } = await newSession();
+    const state = async (request: Request) =>
+      (await handleSessionState(request, { db, now: NOW, siteKey: "key" })).json();
+    expect(await state(get(cookie))).toEqual({ ok: true, data: { active: true, siteKey: "key" } });
+    expect(await state(get())).toEqual({ ok: true, data: { active: false, siteKey: "key" } });
   });
 
   test("the route verifies with the configured secret", async () => {

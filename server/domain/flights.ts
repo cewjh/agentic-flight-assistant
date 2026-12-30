@@ -187,6 +187,23 @@ export async function searchFlights(
   return ok(rows.map((row) => toFlightView(row, now)));
 }
 
+/** Every flight that leaves or reaches the hub on a date, sold out and cancelled ones included. */
+export async function listDay(
+  db: Db,
+  input: { date: string; direction: "departures" | "arrivals" },
+  now: number,
+): Promise<FlightView[]> {
+  const dayStart = istanbulInstant(input.date);
+  const [end, time] =
+    input.direction === "departures"
+      ? [flightSchedules.origin, flights.departsAt]
+      : [flightSchedules.destination, flights.arrivesAt];
+  const rows = await selectFlights(db)
+    .where(and(eq(end, HUB), gte(time, dayStart), lt(time, dayStart + DAY_MS)))
+    .orderBy(asc(time));
+  return rows.map((row) => toFlightView(row, now));
+}
+
 /** Accepts "YLK101", "ylk 101" and "YLK-101"; returns the stored form "YLK 101". */
 export function parseFlightNumber(text: string): string | undefined {
   const match = /^YLK(\d{3})$/.exec(text.replace(/[\s-]/g, "").toUpperCase());

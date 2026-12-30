@@ -243,13 +243,14 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 
 **Arayüz** (kod öncesi `website-design` ve `frontend-design` skill'leri kullanılır)
 
-- [ ] **10.** `feat(site): add design system and public pages`
+- [x] **10.** `feat(site): add design system and public pages`
   - `DESIGN.md`, ana sayfa, uçuş panosu, "Biletlerim".
   - İsimler: **Yelkovan Hava Yolları**, uçuş kodu öneki `YLK`, merkez **Akkıyı Havalimanı** (2026-12-30 web aramasında çakışma bulunmadı; marka siciline bakılmadı).
   - Kanıt: masaüstü ve mobil ekran görüntüsü, klavye ile gezinme, konsolda hata yok.
-- [ ] **11.** `feat(chat): add chat widget`
+- [x] **11.** `feat(chat): add chat widget` (10 ile tek commit: ana sayfa onay kartını, "Biletlerim" sohbeti kullanıyor)
   - Akan cevap, durum satırları, uçuş ve bilet kartları, onay kartı, hata, kota ve durdurma halleri. Onaydan sonra "Biletlerim" yenilenir.
   - Kanıt: tarayıcıda ana demo senaryosu sahte modelle baştan sona çalışır.
+  - Sonuç (2026-12-31): 1280 ve 375 px'te gerçek Gemini ile denendi: rötar sorusu, iptal (onay ve vazgeçme), uçuş arama, durdurma, Esc ile kapatma ve odağın geri dönmesi. Sahte modelle tam senaryo 15. commit'in E2E testlerinde.
 - [ ] **12.** `feat(genui): add flight comparison view`
   - Kanıt: geçersiz spec düz listeye düşer; spec'e yazılan sahte fiyat ekrana çıkmaz.
 - [ ] **13.** `feat(admin): add admin panel`
