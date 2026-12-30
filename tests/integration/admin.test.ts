@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
+import { action as login } from "../../app/routes/admin/login.ts";
+import { action as logout } from "../../app/routes/admin/logout.ts";
 import { listConversations, messagesToday, toolSummary } from "../../server/admin/activity.ts";
-import { ADMIN_TTL_MS, isAdmin, LOGIN_LIMITS, logIn } from "../../server/admin/auth.ts";
+import { ADMIN_TTL_MS, clientOf, isAdmin, LOGIN_LIMITS, logIn } from "../../server/admin/auth.ts";
 import { adminLoginAttempts, appSettings } from "../../server/db/schema.ts";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "../../server/settings.ts";
 import { ask, ORIGIN } from "./chat.ts";
@@ -37,6 +39,9 @@ describe("signing in", () => {
     expect(await works(`${expires}.${"0".repeat(64)}`)).toBe(false);
     expect(await works(expires)).toBe(false);
     expect(await works("")).toBe(false);
+    expect(await works(`${expires}.${signature}`, { ...secrets, SESSION_SECRET: "new" })).toBe(
+      false,
+    );
     // A new password ends the sessions of the old one.
     expect(await works(`${expires}.${signature}`, { ...secrets, ADMIN_PASSWORD: "new" })).toBe(
       false,
@@ -49,25 +54,37 @@ describe("signing in", () => {
 
   test("stops guessing from one address, even in parallel, and lets it try again later", async () => {
     const results = await Promise.all(
-      Array.from({ length: LOGIN_LIMITS.perIp + 3 }, () => enter("wrong")),
+      Array.from({ length: LOGIN_LIMITS.attempts + 3 }, () => enter("wrong")),
     );
-    expect(results.filter((r) => !r.ok && r.reason === "wrong").length).toBeLessThanOrEqual(
-      LOGIN_LIMITS.perIp,
-    );
-    // The right password does not help any more, other addresses are not affected.
+    const reasons = results.map((result) => (result.ok ? "ok" : result.reason)).sort();
+    expect(reasons).toEqual([...Array(3).fill("limited"), ...Array(5).fill("wrong")]);
+    // The right password does not help any more, but no other address is affected.
     expect(await enter(secrets.ADMIN_PASSWORD)).toEqual({ ok: false, reason: "limited" });
     expect(await enter(secrets.ADMIN_PASSWORD, { ip: "192.0.2.2" })).toMatchObject({ ok: true });
+    // Refused attempts did not extend the wait, and no address is stored in the clear.
+    const rows = await db.select().from(adminLoginAttempts);
+    expect(rows).toHaveLength(LOGIN_LIMITS.attempts);
+    expect(JSON.stringify(rows)).not.toContain("192.0.2");
     const later = NOW + LOGIN_LIMITS.windowMs + 1;
     expect(await enter(secrets.ADMIN_PASSWORD, { now: later })).toMatchObject({ ok: true });
-    // No address is stored in the clear, and old attempts are gone.
-    const rows = await db.select().from(adminLoginAttempts);
-    expect(JSON.stringify(rows)).not.toContain("192.0.2");
-    expect(rows).toHaveLength(2);
+    expect(await db.select().from(adminLoginAttempts)).toEqual([]);
   });
 
-  test("stops guessing from many addresses", async () => {
-    for (let i = 0; i < LOGIN_LIMITS.total; i++) await enter("wrong", { ip: `198.51.100.${i}` });
-    expect(await enter("wrong", { ip: "203.0.113.1" })).toEqual({ ok: false, reason: "limited" });
+  test("does not count correct sign-ins", async () => {
+    for (let i = 0; i < LOGIN_LIMITS.attempts + 2; i++) {
+      expect(await enter(secrets.ADMIN_PASSWORD)).toMatchObject({ ok: true });
+    }
+  });
+
+  test.each([
+    ["192.0.2.1", "192.0.2.1"],
+    ["2001:db8:1:2:aaaa::1", "2001:db8:1:2"],
+    ["2001:0db8:1:2::", "2001:db8:1:2"],
+    ["2001:db8::1", "2001:db8:0:0"],
+    ["::1", "0:0:0:0"],
+    [null, "unknown"],
+  ])("counts %s as %s", (ip, client) => {
+    expect(clientOf(ip)).toBe(client);
   });
 });
 
@@ -111,6 +128,24 @@ describe("signed in", () => {
     await expect(
       page("conversation")?.loader?.({ request, params: { id: "nobody" } }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  test("another site can neither sign in nor sign out", async () => {
+    const forged = () => {
+      const body = new URLSearchParams({ password: env.ADMIN_PASSWORD });
+      const headers = { Origin: "https://evil.test" };
+      return { request: new Request(`${ORIGIN}/admin/giris`, { method: "POST", headers, body }) };
+    };
+    await expect(login(forged() as never)).rejects.toMatchObject({ status: 403 });
+    expect(() => logout(forged() as never)).toThrow(expect.objectContaining({ status: 403 }));
+  });
+
+  test("the tool page does not send session IDs to the browser", async () => {
+    await ask("alice", "biletlerim");
+    const request = new Request(`${ORIGIN}/admin`, { headers: { Cookie: await signIn() } });
+    const shown = JSON.stringify(await page("tools")?.loader?.({ request, params: {} }));
+    expect(shown).toContain("list_my_bookings");
+    expect(shown).not.toContain("alice");
   });
 
   test("another site cannot send a form", async () => {

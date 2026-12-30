@@ -78,7 +78,7 @@ export async function listDocuments(store: DocumentStore): Promise<DocumentView[
 /** "Yaz Tarifesi (2027).PDF" → "yaz-tarifesi-2027.pdf" */
 export function documentName(fileName: string): string | undefined {
   const [, stem, extension] = /^(.+)\.([a-z]+)$/i.exec(fileName) ?? [];
-  if (!stem || !extension || !(extension.toLowerCase() in TYPES)) return;
+  if (!stem || !extension || !Object.hasOwn(TYPES, extension.toLowerCase())) return;
   const plain = stem
     .toLocaleLowerCase("tr")
     .replaceAll("ı", "i")

@@ -6,6 +6,7 @@ import {
   EXTRA_PROMPT_MAX,
   getSettings,
   MODELS,
+  type Model,
   saveSettings,
   settingsSchema,
 } from "../../../server/settings.ts";
@@ -14,7 +15,11 @@ import { buttonClass, inputClass } from "./parts.tsx";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
-  return await getSettings(createDb(env.DB));
+  return {
+    settings: await getSettings(createDb(env.DB)),
+    models: MODELS,
+    maxNote: EXTRA_PROMPT_MAX,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -25,12 +30,13 @@ export async function action({ request }: Route.ActionArgs) {
   return { ok: true };
 }
 
-const MODEL_NAMES: Record<(typeof MODELS)[number], string> = {
+const MODEL_NAMES: Record<Model, string> = {
   "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite (hızlı ve ucuz)",
   "gemini-3.8-flash": "Gemini 3.8 Flash (daha güçlü ve pahalı)",
 };
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
+  const { settings, models, maxNote } = loaderData;
   const busy = useNavigation().state !== "idle";
   return (
     <>
@@ -44,10 +50,10 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <select
             id="model"
             name="model"
-            defaultValue={loaderData.model}
+            defaultValue={settings.model}
             className={`${inputClass} mt-1`}
           >
-            {MODELS.map((model) => (
+            {models.map((model) => (
               <option key={model} value={model}>
                 {MODEL_NAMES[model]}
               </option>
@@ -62,8 +68,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             id="extraPrompt"
             name="extraPrompt"
             rows={5}
-            maxLength={EXTRA_PROMPT_MAX}
-            defaultValue={loaderData.extraPrompt}
+            maxLength={maxNote}
+            defaultValue={settings.extraPrompt}
             aria-describedby="extra-help"
             className={`${inputClass} mt-1`}
           />
@@ -83,7 +89,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               min={1}
               max={200}
               required
-              defaultValue={loaderData.perSession}
+              defaultValue={settings.perSession}
               className={`${inputClass} mt-1`}
             />
           </div>
@@ -98,7 +104,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
               min={1}
               max={2000}
               required
-              defaultValue={loaderData.perSite}
+              defaultValue={settings.perSite}
               className={`${inputClass} mt-1`}
             />
           </div>

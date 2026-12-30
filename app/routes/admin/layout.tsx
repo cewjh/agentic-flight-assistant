@@ -22,6 +22,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   return null;
 }
 
+export const headers = () => ({ "Cache-Control": "private, no-store" });
+
 export default function AdminLayout() {
   return (
     <div className="min-h-dvh">

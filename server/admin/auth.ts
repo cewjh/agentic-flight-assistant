@@ -1,14 +1,13 @@
 // One shared password and a signed cookie. There are no admin accounts.
-import { and, count, eq, gte, lt } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { adminLoginAttempts } from "../db/schema.ts";
 import { isSameOrigin } from "../session/guest.ts";
 
 export const ADMIN_TTL_MS = 8 * 60 * 60 * 1000;
-export const LOGIN_LIMITS = { windowMs: 15 * 60 * 1000, perIp: 5, total: 50 };
+/** Per address. A limit for the whole site would let one visitor lock the admin out. */
+export const LOGIN_LIMITS = { windowMs: 15 * 60 * 1000, attempts: 5 };
 const COOKIE_NAME = "__Host-admin";
-/** All addresses together count under this name. */
-const EVERYONE = "*";
 
 export type AdminSecrets = { SESSION_SECRET: string; ADMIN_PASSWORD: string };
 
@@ -75,26 +74,33 @@ export async function requireAdmin(
   }
 }
 
-/** Counts the attempt before looking at the password, so parallel guesses cannot pass the limit. */
+/** One visitor controls a whole IPv6 /64, so its addresses count as one. */
+export function clientOf(ip: string | null): string {
+  if (!ip?.includes(":")) return ip ?? "unknown";
+  const [head = "", tail] = ip.split("::");
+  const groups = head ? head.split(":") : [];
+  const missing = tail === undefined ? 0 : 8 - groups.length - (tail ? tail.split(":").length : 0);
+  return [...groups, ...Array(Math.max(0, missing)).fill("0"), ...(tail?.split(":") ?? [])]
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group || "0", 16).toString(16))
+    .join(":");
+}
+
+/**
+ * Counts the attempt before looking at the password, in one statement, so parallel guesses cannot
+ * pass the limit. A refused attempt is not stored: it neither extends the wait nor costs a write.
+ */
 async function attemptAllowed(db: Db, ipHash: string, now: number): Promise<boolean> {
-  const since = now - LOGIN_LIMITS.windowMs;
-  const rows = [ipHash, EVERYONE].map((hash) => ({ ipHash: hash, attemptedAt: now }));
-  await db.batch([
-    db.delete(adminLoginAttempts).where(lt(adminLoginAttempts.attemptedAt, since)),
-    db.insert(adminLoginAttempts).values(rows),
-  ]);
-  const attempts = async (hash: string) => {
-    const recent = and(
-      eq(adminLoginAttempts.ipHash, hash),
-      gte(adminLoginAttempts.attemptedAt, since),
-    );
-    const row = await db.select({ n: count() }).from(adminLoginAttempts).where(recent).get();
-    return row?.n ?? 0;
-  };
-  return (
-    (await attempts(ipHash)) <= LOGIN_LIMITS.perIp &&
-    (await attempts(EVERYONE)) <= LOGIN_LIMITS.total
-  );
+  const inserted = await db.$client
+    .prepare(
+      `INSERT INTO admin_login_attempts (ip_hash, attempted_at)
+       SELECT ?1, ?2 WHERE (
+         SELECT COUNT(*) FROM admin_login_attempts WHERE ip_hash = ?1 AND attempted_at >= ?3
+       ) < ?4`,
+    )
+    .bind(ipHash, now, now - LOGIN_LIMITS.windowMs, LOGIN_LIMITS.attempts)
+    .run();
+  return inserted.meta.changes === 1;
 }
 
 export type LoginResult = { ok: true; cookie: string } | { ok: false; reason: "wrong" | "limited" };
@@ -106,12 +112,20 @@ export async function logIn(
   now: number,
 ): Promise<LoginResult> {
   const key = await cookieKey(secrets);
-  if (!(await attemptAllowed(db, await sign(key, `ip:${ip ?? "unknown"}`), now))) {
+  const ipHash = await sign(key, `ip:${clientOf(ip)}`);
+  if (!(await attemptAllowed(db, ipHash, now))) {
     return { ok: false, reason: "limited" };
   }
   if (!(await matches(key, password, await sign(key, secrets.ADMIN_PASSWORD)))) {
     return { ok: false, reason: "wrong" };
   }
+  // Correct sign-ins do not count, and this is a good moment to drop old rows.
+  await db.batch([
+    db.delete(adminLoginAttempts).where(eq(adminLoginAttempts.ipHash, ipHash)),
+    db
+      .delete(adminLoginAttempts)
+      .where(lt(adminLoginAttempts.attemptedAt, now - LOGIN_LIMITS.windowMs)),
+  ]);
   const expires = String(now + ADMIN_TTL_MS);
   const value = `${expires}.${await sign(key, expires)}`;
   return { ok: true, cookie: cookie(value, ADMIN_TTL_MS / 1000) };

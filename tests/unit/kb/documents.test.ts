@@ -59,6 +59,7 @@ test.each([
   ["repo--bagaj.md", "repo-bagaj.md"],
   ["../../gizli.txt", "gizli.txt"],
   ["virus.exe", undefined],
+  ["x.constructor", undefined],
   ["???.md", undefined],
   ["md", undefined],
 ])("names %s as %s", (input, expected) => {

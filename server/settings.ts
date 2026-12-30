@@ -5,6 +5,7 @@ import { appSettings } from "./db/schema.ts";
 import { MESSAGE_LIMITS } from "./session/quota.ts";
 
 export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+export type Model = (typeof MODELS)[number];
 export const EXTRA_PROMPT_MAX = 1000;
 
 const limit = (max: number) => z.coerce.number().int().min(1).max(max);

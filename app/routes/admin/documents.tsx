@@ -7,6 +7,7 @@ import {
   deleteDocument,
   KB_INSTANCE,
   listDocuments,
+  MAX_FILE_BYTES,
   uploadDocument,
 } from "../../../server/kb/documents.ts";
 import { logError } from "../../../server/log.ts";
@@ -16,15 +17,19 @@ import { buttonClass, Table } from "./parts.tsx";
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
   try {
-    return { documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE)) };
+    return { documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE)), accepted: ACCEPTED };
   } catch (error) {
     logError("documents not listed", error);
-    return { documents: null };
+    return { documents: null, accepted: ACCEPTED };
   }
 }
 
 export async function action({ request }: Route.ActionArgs) {
   await requireAdmin(request, env, Date.now());
+  // Reading the form puts all of it into memory.
+  if (Number(request.headers.get("Content-Length") ?? Infinity) > MAX_FILE_BYTES + 100_000) {
+    return { ok: false, message: "Dosya çok büyük. En fazla 2 MB olabilir." };
+  }
   const form = await request.formData();
   const store = env.AI_SEARCH.get(KB_INSTANCE);
   try {
@@ -53,7 +58,7 @@ const STATUS = {
 } as const;
 
 export default function Documents({ loaderData, actionData }: Route.ComponentProps) {
-  const { documents } = loaderData;
+  const { documents, accepted } = loaderData;
   const busy = useNavigation().state !== "idle";
   const { revalidate } = useRevalidator();
   const form = useRef<HTMLFormElement>(null);
@@ -88,13 +93,13 @@ export default function Documents({ loaderData, actionData }: Route.ComponentPro
       >
         <div>
           <label htmlFor="file" className="block font-semibold">
-            Yeni doküman ({ACCEPTED.join(", ")})
+            Yeni doküman ({accepted.join(", ")})
           </label>
           <input
             id="file"
             name="file"
             type="file"
-            accept={ACCEPTED.join(",")}
+            accept={accepted.join(",")}
             required
             className="mt-1 max-w-full file:mr-4 file:rounded-kontrol file:border file:border-deniz file:bg-white file:px-4 file:py-2 file:font-semibold file:text-deniz"
           />
