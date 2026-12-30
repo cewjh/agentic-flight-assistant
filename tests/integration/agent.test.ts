@@ -54,6 +54,15 @@ describe("a turn", () => {
     expect(await events()).toMatchObject([{ ok: false, code: "INTERNAL_ERROR" }]);
   });
 
+  test("goes on when the knowledge base cannot be reached", async () => {
+    // Tests have no connection to AI Search.
+    const { tools, text } = await ask("alice", "bagaj hakkım ne kadar?");
+    expect(tools).toMatchObject([
+      { type: "tool-search_knowledge", output: { ok: false, retryable: true } },
+    ]);
+    expect(text).toBe("Bagaj kurallarına şu an ulaşamıyorum.");
+  });
+
   test("reports a used-up model quota as a code", async () => {
     const { frames } = await ask("alice", "kota");
     expect(frames).toContain("MODEL_QUOTA_EXHAUSTED");

@@ -9,14 +9,19 @@ import {
 } from "ai";
 import { createDb, type Db } from "../db/client.ts";
 import { rejectOpenActions, rejectPendingAction } from "../domain/pending-actions.ts";
+import { searchKnowledge } from "../kb/search.ts";
 import { logError } from "../log.ts";
 import { consumeMessage } from "../session/quota.ts";
 import { type ChatErrorCode, chatErrorCode } from "./errors.ts";
 import { modelHistory } from "./history.ts";
 import { getModel, MODEL_OPTIONS } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
+import { knowledgeTools } from "./tools/knowledge.ts";
 import { readTools } from "./tools/read.ts";
 import { writeTools } from "./tools/write.ts";
+
+/** Development has its own copy, so a changed document can be tried out first. */
+const KB_INSTANCE = import.meta.env.PROD ? "kb" : "kb-dev";
 
 export const MAX_STEPS = 10;
 /** Thinking included, so an answer of this size is never reached in normal use. */
@@ -79,7 +84,13 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       model: await getModel(this.env),
       system: systemPrompt(Date.now()),
       messages: await convertToModelMessages(messages),
-      tools: { ...readTools(context), ...write.tools },
+      tools: {
+        ...readTools(context),
+        ...knowledgeTools(context, (query) =>
+          searchKnowledge(this.env.AI_SEARCH, KB_INSTANCE, query),
+        ),
+        ...write.tools,
+      },
       toolApproval: write.toolApproval,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       stopWhen: isStepCount(MAX_STEPS),

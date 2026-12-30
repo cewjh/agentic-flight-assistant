@@ -90,6 +90,17 @@ const SCRIPTS: Script[] = [
     },
   },
   {
+    when: /bagaj/i,
+    next: (results) => {
+      if (results.length === 0) return { tool: "search_knowledge", input: { query: "bagaj" } };
+      return {
+        text: results[0]?.output?.ok
+          ? "Bagaj kurallarını buldum."
+          : "Bagaj kurallarına şu an ulaşamıyorum.",
+      };
+    },
+  },
+  {
     when: /bilet/i,
     next: (results) =>
       results.length === 0

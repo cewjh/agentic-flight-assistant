@@ -16,6 +16,8 @@
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
+    "kb:sync": "node --env-file=.env scripts/kb-sync.ts",
+    "kb:check": "node --env-file=.env scripts/kb-check.ts",
     "prepare": "git config core.hooksPath .githooks || true",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },

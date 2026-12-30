@@ -228,10 +228,14 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - Kanıt: çok adımlı tur testi, adım sınırı testi, tool hatası sonrası bir tekrar testi.
   - Sonuç (2026-12-30): 193 test geçti. Lokalde gerçek Gemini ile 3 soru denendi: doğru tool, doğru tarih, konu dışı ret. İlk kelime 3-7 sn sürdü; `medium` düşünme seviyesi bunu uzatıyor olabilir, eval sırasında `low` ile karşılaştırılacak.
   - Tool çökmesi `INTERNAL_ERROR` olarak modele döner ve tur sürer. Tekrar deneme kararını prompt verir, onu eval ölçer.
-- [ ] **8.** `feat(kb): add knowledge base content and search`
+- [x] **8.** `feat(kb): add knowledge base content and search`
   - `kb-dev` ve `kb` adlı iki AI Search instance'ı; hybrid arama, 512 token altı parça, reranker kapalı.
   - `porter` ve `trigram` 10 Türkçe soruyla karşılaştırılır, iyi olan seçilir. Embedding modeli sonradan değişmez, instance'ı açarken doğru ver.
   - Kanıt: 10 sorunun doğru dokümanı ilk 3 sonuçta bulma sayısı buraya yazılır.
+  - Sonuç (2026-12-31): ilk 3 sonuçta `porter` 9/10, `trigram` 9/10; ilk sırada 7/10 ve 8/10. `trigram` seçildi. Kaçan soru için `tarih-degisikligi.md` dosyasına bir başlık eklendi, sonra 10/10 oldu (doküman o soruya göre düzeltildiği için iyimser bir sayı).
+  - Servisin eşiği kelime eşleşmesini elemiyor; `search.ts` vektör skoru 0,35'in altındaki parçaları atar. İlgisiz sorular 0,3'ün altında kaldı.
+  - Gerçek Gemini ile lokalde: kabin bagajı doğru cevaplandı, dokümanda olmayan soru "bilgi yok" ile kapandı.
+  - Şu an yalnızca `kb-dev` var. İlk deploy'dan önce `pnpm kb:sync kb` çalıştırılır.
 - [x] **9.** `feat(agent): add booking tools with approval`
   - Kanıt: alma, iptal ve değiştirme için onay, ret ve geçersizleşme testleri.
   - Sonuç (2026-12-30): onaysız hiçbir yazma yok; hazırlık hatası, başka oturumun bileti, çift onay ve cevapsız kart testli. Koruma kaldırılınca testlerin kırıldığı iki değişiklikle doğrulandı. Gerçek Gemini ile iptal (onay) ve alma (ret) lokalde çalıştı.
