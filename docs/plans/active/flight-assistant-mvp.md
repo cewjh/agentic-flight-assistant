@@ -193,7 +193,7 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 
 **Ön koşullar:**
 
-- [ ] Commit 1'den önce: `git init`, GitHub'da private repo.
+- [x] Commit 1'den önce: `git init`, GitHub'da private repo.
 - [ ] Commit 17'den önce: Cloudflare hesabında bir boş D1 yuvası. Free sınırı 10 ve hesap dolu; silinecek iki DB onaylandı, silmeden hemen önce yedekler yeniden kontrol edilir. O zamana kadar lokal D1 yeter.
 
 **Temel**
@@ -205,7 +205,7 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 - [x] **2.** `test(agent): prove approval flow`
   - Sahte modelle küçük agent: tool çağrısı → onay → `execute`; ret; sayfa yenileyince onayın korunması; agent adını sunucunun seçmesi; geliştirme ortamında HTTP'den tur başlatma (`saveMessages`).
   - Kanıt: entegrasyon testi. Sonuç 5.3'teki belirsizliği kapatır ve buraya yazılır. **Bu bitmeden 7 ve sonrası başlamaz.**
-- [ ] **3.** `docs(repo): add agent context, hooks and CI checks`
+- [x] **3.** `docs(repo): add agent context, hooks and CI checks`
   - `AGENTS.md` (<150 satır), `CLAUDE.md` (`@AGENTS.md`), `docs/NOW.md` (<60 satır), beş repo skill'i ve köprüleri, `commit-msg` ve `pre-commit`, PR kontrol workflow'u.
   - Kanıt: geçerli ve geçersiz commit mesajı denenir; `git check-ignore .dev.vars .prod.vars .env` üçünü de listeler.
 
