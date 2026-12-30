@@ -1,8 +1,15 @@
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { bookings, flightSchedules, flights } from "../db/schema.ts";
-import { estimatedDeparture, type FlightView, selectFlights, toFlightView } from "./flights.ts";
-import type { FareType } from "./refund.ts";
+import {
+  estimatedDeparture,
+  type FlightRow,
+  type FlightView,
+  selectFlights,
+  toFlightView,
+} from "./flights.ts";
+import { isChangeWindowOpen } from "./policy.ts";
+import { calculateRefund, type FareType } from "./refund.ts";
 import { fail, ok, type Result } from "./result.ts";
 import { DEMO_DELAYED_FLIGHT } from "./schedule.ts";
 import { DAY_MS, istanbulDate, istanbulInstant } from "./time.ts";
@@ -13,6 +20,8 @@ export type BookingView = {
   fareType: FareType;
   pricePaid: number;
   status: "active" | "cancelled";
+  /** Absent for a cancelled booking and when it is too late to cancel. */
+  refundIfCancelled?: number;
   flight: FlightView;
 };
 
@@ -38,6 +47,19 @@ export function isCodeCollision(error: unknown): boolean {
   );
 }
 
+/** What cancelling pays back, or undefined when it is too late to cancel. */
+export function refundIfCancelled(
+  booking: Pick<typeof bookings.$inferSelect, "pricePaid" | "fareType">,
+  flight: FlightRow["flight"],
+  now: number,
+) {
+  // A flight the airline cancelled can be refunded at any time.
+  const flightCancelled = flight.status === "cancelled";
+  if (!flightCancelled && !isChangeWindowOpen(estimatedDeparture(flight), now)) return undefined;
+  const { pricePaid, fareType } = booking;
+  return calculateRefund({ pricePaid, fareType, delayMin: flight.delayMin, flightCancelled });
+}
+
 /** Past means the flight has already left. Sorted by departure. */
 export async function listBookings(
   db: Db,
@@ -60,6 +82,10 @@ export async function listBookings(
         fareType: row.booking.fareType,
         pricePaid: row.booking.pricePaid,
         status: row.booking.status,
+        refundIfCancelled:
+          row.booking.status === "active"
+            ? refundIfCancelled(row.booking, row.flight, now)?.refund
+            : undefined,
         flight: toFlightView(row, now),
       })),
   );

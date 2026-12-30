@@ -1,5 +1,6 @@
 import { createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { getAgentByName } from "agents";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -161,8 +162,16 @@ test("a session stays when its conversation cannot be deleted", async () => {
 
 test("the cron trigger runs the daily job", async () => {
   await db.delete(flights);
+  const agent = await getAgentByName(env.FlightAgent, "alice");
+  await agent.saveMessages([{ id: "m", role: "user", parts: [{ type: "text", text: "Merhaba" }] }]);
   const controller = createScheduledController({ scheduledTime: LATER, cron: "10 21 * * *" });
   await worker.scheduled(controller, env);
   expect(await db.$count(flights)).toBeGreaterThan(0);
   expect(await ids()).toEqual([]);
+  const history = async () => {
+    const restarted = await getAgentByName(env.FlightAgent, "alice");
+    const url = "https://demo.test/agents/flight-agent/me/get-messages";
+    return (await restarted.fetch(url)).json();
+  };
+  await expect.poll(() => history().catch(() => "restarting")).toEqual([]);
 });

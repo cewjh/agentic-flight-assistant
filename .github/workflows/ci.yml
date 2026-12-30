@@ -25,3 +25,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      # The scripted model is for tests and `vite --mode fake` only.
+      - run: "! grep -rl MockLanguageModel --include=*.js .cloudflare/output"

@@ -232,8 +232,10 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - `kb-dev` ve `kb` adlı iki AI Search instance'ı; hybrid arama, 512 token altı parça, reranker kapalı.
   - `porter` ve `trigram` 10 Türkçe soruyla karşılaştırılır, iyi olan seçilir. Embedding modeli sonradan değişmez, instance'ı açarken doğru ver.
   - Kanıt: 10 sorunun doğru dokümanı ilk 3 sonuçta bulma sayısı buraya yazılır.
-- [ ] **9.** `feat(agent): add booking tools with approval`
+- [x] **9.** `feat(agent): add booking tools with approval`
   - Kanıt: alma, iptal ve değiştirme için onay, ret ve geçersizleşme testleri.
+  - Sonuç (2026-12-30): onaysız hiçbir yazma yok; hazırlık hatası, başka oturumun bileti, çift onay ve cevapsız kart testli. Koruma kaldırılınca testlerin kırıldığı iki değişiklikle doğrulandı. Gerçek Gemini ile iptal (onay) ve alma (ret) lokalde çalıştı.
+  - `list_my_bookings` her bilette `refundIfCancelledNow` döner. Böylece "ne kadar iade alırım?" sorusu kart açmadan, kodun hesapladığı tutarla cevaplanır.
 
 **Arayüz** (kod öncesi `website-design` ve `frontend-design` skill'leri kullanılır)
 

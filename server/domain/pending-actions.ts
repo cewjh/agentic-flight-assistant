@@ -2,7 +2,13 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { bookings, pendingActions } from "../db/schema.ts";
-import { CODE_ATTEMPTS, findOwnBooking, isCodeCollision, newBookingCode } from "./bookings.ts";
+import {
+  CODE_ATTEMPTS,
+  findOwnBooking,
+  isCodeCollision,
+  newBookingCode,
+  refundIfCancelled,
+} from "./bookings.ts";
 import {
   estimatedDeparture,
   type FlightRow,
@@ -11,13 +17,7 @@ import {
   toFlightView,
 } from "./flights.ts";
 import { isChangeWindowOpen, POLICY } from "./policy.ts";
-import {
-  type ChangeReason,
-  calculateChange,
-  calculateRefund,
-  type FareType,
-  type RefundReason,
-} from "./refund.ts";
+import { type ChangeReason, calculateChange, type FareType, type RefundReason } from "./refund.ts";
 import { fail, ok, type Result } from "./result.ts";
 import { MINUTE_MS } from "./time.ts";
 
@@ -137,15 +137,11 @@ async function quoteAction(
   }
   const current = await findFlight(db, booking.flightId);
   if (!current) throw new Error(`Booking ${booking.id} points to a missing flight.`);
-  // A flight the airline cancelled can be refunded at any time.
-  const flightCancelled = current.flight.status === "cancelled";
-  const cutoffApplies = action.kind === "change" || !flightCancelled;
-  if (cutoffApplies && !isChangeWindowOpen(estimatedDeparture(current.flight), now)) {
-    return fail(
+  const deadlinePassed = () =>
+    fail(
       "DEADLINE_PASSED",
       `Changes and cancellations close ${POLICY.changeCutoffMs / MINUTE_MS} minutes before departure.`,
     );
-  }
   const base = {
     flightId: current.flight.id,
     bookingId: booking.id,
@@ -157,12 +153,9 @@ async function quoteAction(
 
   if (action.kind === "cancel") {
     const { delayMin, status: flightStatus } = current.flight;
-    const { refund, fee, reason } = calculateRefund({
-      pricePaid: booking.pricePaid,
-      fareType: booking.fareType,
-      delayMin,
-      flightCancelled,
-    });
+    const cancellation = refundIfCancelled(booking, current.flight, now);
+    if (!cancellation) return deadlinePassed();
+    const { refund, fee, reason } = cancellation;
     return ok({
       ...base,
       price: booking.pricePaid,
@@ -175,6 +168,7 @@ async function quoteAction(
     });
   }
 
+  if (!isChangeWindowOpen(estimatedDeparture(current.flight), now)) return deadlinePassed();
   if (action.newFlightId === booking.flightId) {
     return fail("SAME_FLIGHT", "The booking is already on that flight.");
   }
@@ -329,6 +323,14 @@ export async function rejectPendingAction(
   if (!after) return notFound();
   if (after.status === "committed") return alreadyCommitted();
   return ok(await toView(db, after, now));
+}
+
+/** Closes every action the session left unanswered, once the user has moved on. */
+export async function rejectOpenActions(db: Db, sessionId: string): Promise<void> {
+  await db
+    .update(pendingActions)
+    .set({ status: "rejected" })
+    .where(and(eq(pendingActions.sessionId, sessionId), eq(pendingActions.status, "pending")));
 }
 
 const alreadyCommitted = () =>

@@ -4,9 +4,11 @@ import {
   createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
+  isToolUIPart,
   streamText,
 } from "ai";
-import { createDb } from "../db/client.ts";
+import { createDb, type Db } from "../db/client.ts";
+import { rejectOpenActions, rejectPendingAction } from "../domain/pending-actions.ts";
 import { logError } from "../log.ts";
 import { consumeMessage } from "../session/quota.ts";
 import { type ChatErrorCode, chatErrorCode } from "./errors.ts";
@@ -14,8 +16,14 @@ import { modelHistory } from "./history.ts";
 import { getModel, MODEL_OPTIONS } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
 import { readTools } from "./tools/read.ts";
+import { writeTools } from "./tools/write.ts";
 
 export const MAX_STEPS = 10;
+/** Thinking included, so an answer of this size is never reached in normal use. */
+const MAX_OUTPUT_TOKENS = 8192;
+/** Turns one counted message may start: after approvals, or after an interruption. */
+export const FREE_TURNS = 3;
+const COUNTED = "counted-message";
 
 function errorResponse(errorText: ChatErrorCode): Response {
   return createUIMessageStreamResponse({
@@ -32,21 +40,48 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
   override maxPersistedMessages = 100;
   override messageConcurrency = "drop" as const;
 
+  /** The SDK would let the URL name a nested agent, and the name is the session. */
+  override async onBeforeSubAgent() {
+    return new Response("Not found", { status: 404 });
+  }
+
+  // The SDK's own handler prints the whole error object.
+  override onError(connectionOrError: unknown, error?: unknown) {
+    logError("agent failed", error ?? connectionOrError);
+  }
+
   override async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
+    try {
+      return await this.answer(options);
+    } catch (error) {
+      logError("turn failed", error);
+      return errorResponse("MODEL_UNAVAILABLE");
+    }
+  }
+
+  private async answer(options?: OnChatMessageOptions) {
     const db = createDb(this.env.DB);
     const sessionId = this.name;
 
-    // The turn goes on after an approval or an interruption, which is not a new message.
-    if (!options?.continuation) {
-      const counted = await consumeMessage(db, sessionId, Date.now());
-      if (!counted.ok) return errorResponse(counted.code as ChatErrorCode);
-    }
+    const refusal = await this.countMessage(db, options);
+    if (refusal) return errorResponse(refusal);
+    // A new message replaces an unanswered card.
+    if (!options?.continuation) await rejectOpenActions(db, sessionId);
+    await this.closeDeclined(db);
+
+    const messages = modelHistory(this.messages);
+    if (messages.length === 0) return errorResponse("MESSAGE_TOO_LONG");
+
+    const context = { db, sessionId };
+    const write = writeTools(context);
 
     const result = streamText({
       model: await getModel(this.env),
       system: systemPrompt(Date.now()),
-      messages: await convertToModelMessages(modelHistory(this.messages)),
-      tools: readTools({ db, sessionId }),
+      messages: await convertToModelMessages(messages),
+      tools: { ...readTools(context), ...write.tools },
+      toolApproval: write.toolApproval,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       stopWhen: isStepCount(MAX_STEPS),
       // The last step has to answer, or the user would see nothing.
       prepareStep: ({ stepNumber }) =>
@@ -60,5 +95,33 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       },
     });
     return result.toUIMessageStreamResponse({ sendReasoning: false, onError: chatErrorCode });
+  }
+
+  /**
+   * Counts the message against the limits. A turn that continues it is free, but only FREE_TURNS
+   * times: the browser can start continuations at will, and it chooses the request ID.
+   */
+  private async countMessage(db: Db, options?: OnChatMessageOptions) {
+    const { storage } = this.ctx;
+    const last = await storage.get<{ requestId?: string; turns: number }>(COUNTED);
+    const requestId = options?.requestId;
+    const continues = options?.continuation || (requestId && requestId === last?.requestId);
+    if (continues && last && last.turns < FREE_TURNS) {
+      await storage.put(COUNTED, { ...last, turns: last.turns + 1 });
+      return;
+    }
+    const counted = await consumeMessage(db, this.name, Date.now());
+    if (!counted.ok) return counted.code as ChatErrorCode;
+    await storage.put(COUNTED, { requestId, turns: 0 });
+  }
+
+  /** Marks the actions the user has just declined, so their rows do not stay open. */
+  private async closeDeclined(db: Db) {
+    for (const part of this.messages.at(-1)?.parts ?? []) {
+      if (isToolUIPart(part) && part.approval?.approved === false) {
+        const key = { sessionId: this.name, toolCallId: part.toolCallId };
+        await rejectPendingAction(db, key, Date.now());
+      }
+    }
   }
 }

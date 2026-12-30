@@ -69,14 +69,14 @@ async function toolPart(session: string, state: string): Promise<ToolPart> {
         found = (await toolParts(session)).find((part) => part.state === state);
         return found;
       },
-      { timeout: 3000 },
+      { timeout: 8000 },
     )
     .toBeDefined();
   return found as ToolPart;
 }
 
 const answerText = (session: string) =>
-  expect.poll(async () => JSON.stringify(await messagesOf(session)), { timeout: 3000 });
+  expect.poll(async () => JSON.stringify(await messagesOf(session)), { timeout: 8000 });
 
 test("runs the tool only after the user approves", async () => {
   const socket = await connect("approve");

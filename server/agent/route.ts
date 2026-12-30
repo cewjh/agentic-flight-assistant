@@ -8,9 +8,12 @@ import { authorizeAgentRequest } from "../session/guest.ts";
  */
 export async function handleAgentRequest(request: Request, env: Cloudflare.Env): Promise<Response> {
   const isSocket = request.headers.get("Upgrade")?.toLowerCase() === "websocket";
-  const isHistory =
-    request.method === "GET" && new URL(request.url).pathname.endsWith("/get-messages");
-  if (!isSocket && !isHistory) return new Response("Not found", { status: 404 });
+  // Longer paths would reach the SDK's nested agents, whose name comes from the URL.
+  const path = /^\/agents\/flight-agent\/[^/]+(\/get-messages)?$/.exec(
+    new URL(request.url).pathname,
+  );
+  const isHistory = request.method === "GET" && path?.[1] !== undefined;
+  if (!path || (!isSocket && !isHistory)) return new Response("Not found", { status: 404 });
 
   const session = await authorizeAgentRequest(request, createDb(env.DB), Date.now());
   if (session instanceof Response) return session;

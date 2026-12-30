@@ -41,7 +41,7 @@ export function readTools(context: ToolContext) {
     }),
     list_my_bookings: tool({
       description:
-        "List the current user's own bookings with booking codes, fares and flight status, including cancelled ones. Past flights are left out unless includePast is true.",
+        "List the current user's own bookings with booking codes, fares, flight status and the exact refund if cancelled now, including cancelled ones. Past flights are left out unless includePast is true.",
       inputSchema: z.object({ includePast: z.boolean().optional() }),
       execute: ({ includePast }) =>
         runTool(context, "list_my_bookings", async (now) =>

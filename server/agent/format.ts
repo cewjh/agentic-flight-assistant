@@ -63,6 +63,12 @@ export function describeBooking(booking: BookingView) {
     passengerName: booking.passengerName,
     fareType: booking.fareType,
     pricePaid: formatMoney(booking.pricePaid),
+    ...(booking.status === "active" && {
+      refundIfCancelledNow:
+        booking.refundIfCancelled === undefined
+          ? "too late to cancel"
+          : formatMoney(booking.refundIfCancelled),
+    }),
     flight: describeFlight(booking.flight),
   };
 }

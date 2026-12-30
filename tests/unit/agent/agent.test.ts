@@ -1,4 +1,11 @@
-import { APICallError, asSchema, type FlexibleSchema, RetryError, type UIMessage } from "ai";
+import {
+  APICallError,
+  asSchema,
+  type FlexibleSchema,
+  RetryError,
+  StreamProviderError,
+  type UIMessage,
+} from "ai";
 import { describe, expect, test } from "vitest";
 import { chatErrorCode } from "../../../server/agent/errors.ts";
 import { formatMoney, formatTime } from "../../../server/agent/format.ts";
@@ -17,6 +24,7 @@ test("money and time are formatted for Istanbul readers", () => {
 
 test("the prompt states the current Istanbul day", () => {
   expect(systemPrompt(Date.parse("2027-01-10T21:05:00Z"))).toContain("2027-01-11 00:05, Monday");
+  expect(systemPrompt(0)).toContain("Trabzon (TZX)");
 });
 
 test("no tool lets the model name a session or user", async () => {
@@ -40,6 +48,19 @@ describe("modelHistory", () => {
     expect(history.map((m) => m.role)).toEqual(["user", "assistant"]);
     expect(history[0]?.parts).toEqual([text("x".repeat(4000))]);
     expect(history[1]?.parts).toEqual([text("y".repeat(4000)), { type: "tool-search_flights" }]);
+  });
+
+  test("bounds the total size and skips messages without content", () => {
+    const parts = Array.from({ length: 400 }, () => text("x".repeat(4000)));
+    const history = modelHistory([
+      message("user", text("old")),
+      message("assistant", { type: "tool-x", output: "y".repeat(100_000) }),
+      message("user", { type: "file", url: "data:," }),
+      message("user", ...parts),
+    ]);
+    expect(history).toHaveLength(1);
+    expect(JSON.stringify(history).length).toBeLessThan(5000);
+    expect(modelHistory([message("user", { type: "file", url: "data:," })])).toEqual([]);
   });
 
   test("keeps the recent messages and starts with a user message", () => {
@@ -66,6 +87,15 @@ describe("chatErrorCode", () => {
   test.each([
     [apiError(429, "GenerateRequestsPerDayPerProject"), "MODEL_QUOTA_EXHAUSTED"],
     [apiError(429, "GenerateRequestsPerMinute"), "MODEL_BUSY"],
+    [
+      new StreamProviderError({
+        message: "",
+        statusCode: 429,
+        data: { quotaId: "GenerateRequestsPerDay" },
+        isRetryable: true,
+      }),
+      "MODEL_QUOTA_EXHAUSTED",
+    ],
     [apiError(503), "MODEL_UNAVAILABLE"],
     [new Error("boom"), "MODEL_UNAVAILABLE"],
     [

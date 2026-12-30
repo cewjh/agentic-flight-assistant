@@ -8,7 +8,11 @@ type Chunk = StreamResult["stream"] extends ReadableStream<infer T> ? T : never;
 
 type Step = { text: string } | { tool: string; input: object };
 /** Results of the tools called since the last user message, oldest first. */
-type ToolResults = { tool: string; output: { ok: boolean; data?: Record<string, never> } }[];
+/** `output` is null when the user declined the tool. */
+type ToolResults = {
+  tool: string;
+  output: { ok: boolean; data?: Record<string, never> } | null;
+}[];
 type Script = { when: RegExp; next: (results: ToolResults, text: string) => Step };
 
 const usage = {
@@ -18,16 +22,66 @@ const usage = {
 
 const isoDate = (text: string) => /\d{4}-\d{2}-\d{2}/.exec(text)?.[0] ?? "";
 
+type Booking = { bookingCode: string; flight: { flightNumber: string; departure: string } };
+const outputOf = (results: ToolResults, tool: string) =>
+  results.find((result) => result.tool === tool)?.output?.data;
+const firstBooking = (results: ToolResults) =>
+  ((outputOf(results, "list_my_bookings")?.bookings ?? []) as Booking[])[0];
+const firstFlightId = (results: ToolResults) =>
+  ((outputOf(results, "search_flights")?.flights ?? []) as { flightId: string }[])[0]?.flightId ??
+  "";
+const search = (text: string): Step => ({
+  tool: "search_flights",
+  input: { origin: "Akkıyı", destination: "İstanbul", date: isoDate(text) },
+});
+/** The last tool changed a booking, was refused, or was declined by the user. */
+const outcome = (results: ToolResults): Step => {
+  const output = results.at(-1)?.output;
+  if (!output) return { text: "Tamam, hiçbir şeyi değiştirmedim." };
+  return { text: output.ok ? "İşleminiz tamamlandı." : "Bu işlemi yapamadım." };
+};
+
 const SCRIPTS: Script[] = [
+  {
+    // "ABC234 iptal" tries that code; otherwise the first upcoming booking.
+    when: /iptal|iade/i,
+    next: (results, text) => {
+      if (results.at(-1)?.tool === "cancel_booking") return outcome(results);
+      const code = /\b[A-Z2-9]{6}\b/.exec(text)?.[0];
+      if (!code && results.length === 0) return { tool: "list_my_bookings", input: {} };
+      const bookingCode = code ?? firstBooking(results)?.bookingCode;
+      if (!bookingCode) return { text: "Yaklaşan bir biletiniz görünmüyor." };
+      return { tool: "cancel_booking", input: { bookingCode } };
+    },
+  },
+  {
+    when: /satın al/i,
+    next: (results, text) => {
+      if (results.length === 0) return search(text);
+      if (results.length > 1) return outcome(results);
+      const flightId = firstFlightId(results);
+      const input = { flightId, fareType: "basic", passengerName: "Test Yolcu" };
+      return { tool: "book_flight", input };
+    },
+  },
+  {
+    when: /değiştir/i,
+    next: (results, text) => {
+      if (results.length === 0) return { tool: "list_my_bookings", input: {} };
+      if (results.length === 1) return search(text);
+      if (results.length > 2) return outcome(results);
+      const bookingCode = firstBooking(results)?.bookingCode ?? "";
+      const input = { bookingCode, newFlightId: firstFlightId(results) };
+      return { tool: "change_booking_date", input };
+    },
+  },
   { when: /sonsuz/i, next: () => ({ tool: "list_my_bookings", input: {} }) },
   {
     when: /rötar/i,
     next: (results) => {
       if (results.length === 0) return { tool: "list_my_bookings", input: {} };
       if (results.length === 1) {
-        const [booking] = (results[0]?.output.data?.bookings ?? []) as {
-          flight: { flightNumber: string; departure: string };
-        }[];
+        const booking = firstBooking(results);
         if (!booking) return { text: "Yaklaşan bir biletiniz görünmüyor." };
         const { flightNumber, departure } = booking.flight;
         return { tool: "get_flight_status", input: { flightNumber, date: isoDate(departure) } };
@@ -40,17 +94,12 @@ const SCRIPTS: Script[] = [
     next: (results) =>
       results.length === 0
         ? { tool: "list_my_bookings", input: {} }
-        : { text: results[0]?.output.ok ? "Biletleriniz burada." : "Biletlerinize ulaşamadım." },
+        : { text: results[0]?.output?.ok ? "Biletleriniz burada." : "Biletlerinize ulaşamadım." },
   },
   {
     when: /uçuş/i,
     next: (results, text) =>
-      results.length === 0
-        ? {
-            tool: "search_flights",
-            input: { origin: "Akkıyı", destination: "İstanbul", date: isoDate(text) },
-          }
-        : { text: "Uygun uçuşlar burada." },
+      results.length === 0 ? search(text) : { text: "Uygun uçuşlar burada." },
   },
 ];
 
@@ -62,17 +111,20 @@ function nextStep({ prompt, toolChoice }: CallOptions): Step {
     message?.role === "user"
       ? message.content.map((part) => (part.type === "text" ? part.text : "")).join(" ")
       : "";
-  const results = prompt
-    .slice(lastUser + 1)
-    .flatMap((m) =>
-      m.role === "tool"
-        ? m.content.flatMap((part) =>
-            part.type === "tool-result" && part.output.type === "json"
-              ? [{ tool: part.toolName, output: part.output.value }]
-              : [],
-          )
-        : [],
-    ) as unknown as ToolResults;
+  const results = prompt.slice(lastUser + 1).flatMap((m) =>
+    m.role === "tool"
+      ? m.content.flatMap((part) =>
+          part.type === "tool-result"
+            ? [
+                {
+                  tool: part.toolName,
+                  output: part.output.type === "json" ? part.output.value : null,
+                },
+              ]
+            : [],
+        )
+      : [],
+  ) as unknown as ToolResults;
 
   if (/kota/i.test(text)) {
     throw new APICallError({
@@ -81,7 +133,6 @@ function nextStep({ prompt, toolChoice }: CallOptions): Step {
       requestBodyValues: {},
       statusCode: 429,
       responseBody: "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
-      isRetryable: false,
     });
   }
   const script = SCRIPTS.find(({ when }) => when.test(text));
