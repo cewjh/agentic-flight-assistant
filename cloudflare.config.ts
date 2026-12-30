@@ -28,6 +28,8 @@ export default defineConfig({
       TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
       TURNSTILE_SECRET_KEY: bindings.secret(),
       GEMINI_API_KEY: bindings.secret(),
+      SESSION_SECRET: bindings.secret(),
+      ADMIN_PASSWORD: bindings.secret(),
       FlightAgent: bindings.durableObject({ worker, exportName: "FlightAgent" }),
     },
     // 00:10 in Istanbul.

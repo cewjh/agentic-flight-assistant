@@ -1,0 +1,148 @@
+import { env } from "cloudflare:workers";
+import { useEffect, useRef } from "react";
+import { Form, useNavigation, useRevalidator } from "react-router";
+import { requireAdmin } from "../../../server/admin/auth.ts";
+import {
+  ACCEPTED,
+  deleteDocument,
+  KB_INSTANCE,
+  listDocuments,
+  uploadDocument,
+} from "../../../server/kb/documents.ts";
+import { logError } from "../../../server/log.ts";
+import type { Route } from "./+types/documents";
+import { buttonClass, Table } from "./parts.tsx";
+
+export async function loader({ request }: Route.LoaderArgs) {
+  await requireAdmin(request, env, Date.now());
+  try {
+    return { documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE)) };
+  } catch (error) {
+    logError("documents not listed", error);
+    return { documents: null };
+  }
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  await requireAdmin(request, env, Date.now());
+  const form = await request.formData();
+  const store = env.AI_SEARCH.get(KB_INSTANCE);
+  try {
+    const id = form.get("delete");
+    if (typeof id === "string") {
+      const result = await deleteDocument(store, id);
+      return result.ok
+        ? { ok: true, message: "Doküman silindi. Aramadan çıkması bir dakikayı bulabilir." }
+        : { ok: false, message: "Depodan gelen dokümanlar buradan silinemez." };
+    }
+    const file = form.get("file");
+    const result = file instanceof File ? await uploadDocument(store, file) : undefined;
+    return result?.ok
+      ? { ok: true, message: `${result.data.name} yüklendi, şimdi işleniyor.` }
+      : { ok: false, message: "Dosya yüklenmedi. Boş olmayan, en fazla 2 MB bir dosya seçin." };
+  } catch (error) {
+    logError("document change failed", error);
+    return { ok: false, message: "Bilgi tabanına ulaşılamadı. Tekrar deneyin." };
+  }
+}
+
+const STATUS = {
+  ready: ["Aramada", "text-iyi"],
+  indexing: ["İşleniyor", "text-uyari"],
+  failed: ["İşlenemedi", "text-hata"],
+} as const;
+
+export default function Documents({ loaderData, actionData }: Route.ComponentProps) {
+  const { documents } = loaderData;
+  const busy = useNavigation().state !== "idle";
+  const { revalidate } = useRevalidator();
+  const form = useRef<HTMLFormElement>(null);
+
+  // A new document is listed after a few seconds, and is searchable once it has been processed.
+  const waiting = documents?.some((document) => document.status === "indexing") ?? false;
+  useEffect(() => {
+    if (!waiting && !actionData?.ok) return;
+    const timer = setInterval(revalidate, 5000);
+    const stop = setTimeout(() => clearInterval(timer), 90_000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [waiting, actionData, revalidate]);
+  useEffect(() => {
+    if (actionData?.ok) form.current?.reset();
+  }, [actionData]);
+
+  return (
+    <>
+      <h1 className="text-2xl">Dokümanlar</h1>
+      <p className="mt-3 max-w-[70ch]">
+        Asistan kural ve bilgi sorularını bu dokümanlarda arayıp cevaplar. Aynı adla yüklenen dosya
+        eskisinin yerine geçer.
+      </p>
+      <Form
+        ref={form}
+        method="post"
+        encType="multipart/form-data"
+        className="mt-6 flex flex-wrap items-end gap-4"
+      >
+        <div>
+          <label htmlFor="file" className="block font-semibold">
+            Yeni doküman ({ACCEPTED.join(", ")})
+          </label>
+          <input
+            id="file"
+            name="file"
+            type="file"
+            accept={ACCEPTED.join(",")}
+            required
+            className="mt-1 max-w-full file:mr-4 file:rounded-kontrol file:border file:border-deniz file:bg-white file:px-4 file:py-2 file:font-semibold file:text-deniz"
+          />
+        </div>
+        <button type="submit" disabled={busy} className={buttonClass}>
+          Yükle
+        </button>
+      </Form>
+      <p role="status" className={`mt-3 min-h-6 ${actionData?.ok ? "text-iyi" : "text-hata"}`}>
+        {actionData?.message}
+      </p>
+      {documents === null ? (
+        <p className="mt-4 text-hata">Bilgi tabanına ulaşılamadı. Sayfayı yenileyin.</p>
+      ) : (
+        <Table head={["Başlık", "Dosya", "Durum", ""]}>
+          {documents.map((document) => (
+            <tr key={document.id}>
+              <td className="font-semibold">{document.title}</td>
+              <td>{document.name}</td>
+              <td className={STATUS[document.status][1]}>{STATUS[document.status][0]}</td>
+              <td>
+                {document.fromRepo ? (
+                  <span className="text-sm whitespace-nowrap text-gri">Depodan gelir</span>
+                ) : (
+                  <Form
+                    method="post"
+                    onSubmit={(event) => {
+                      if (!confirm(`${document.name} silinsin mi? Bu geri alınamaz.`)) {
+                        event.preventDefault();
+                      }
+                    }}
+                  >
+                    <button
+                      type="submit"
+                      name="delete"
+                      value={document.id}
+                      disabled={busy}
+                      className="font-semibold text-hata underline underline-offset-4"
+                    >
+                      Sil
+                    </button>
+                  </Form>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </>
+  );
+}

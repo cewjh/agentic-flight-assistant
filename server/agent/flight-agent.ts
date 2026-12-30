@@ -10,9 +10,11 @@ import {
 } from "ai";
 import { createDb, type Db } from "../db/client.ts";
 import { rejectOpenActions, rejectPendingAction } from "../domain/pending-actions.ts";
+import { KB_INSTANCE } from "../kb/documents.ts";
 import { searchKnowledge } from "../kb/search.ts";
 import { logError } from "../log.ts";
-import { consumeMessage } from "../session/quota.ts";
+import { consumeMessage, type MESSAGE_LIMITS } from "../session/quota.ts";
+import { getSettings } from "../settings.ts";
 import { type ChatErrorCode, chatErrorCode } from "./errors.ts";
 import { modelHistory } from "./history.ts";
 import { getModel, MODEL_OPTIONS } from "./model.ts";
@@ -21,9 +23,6 @@ import { knowledgeTools } from "./tools/knowledge.ts";
 import { readTools } from "./tools/read.ts";
 import { showTools } from "./tools/show.ts";
 import { writeTools } from "./tools/write.ts";
-
-/** Development has its own copy, so a changed document can be tried out first. */
-const KB_INSTANCE = import.meta.env.PROD ? "kb" : "kb-dev";
 
 export const MAX_STEPS = 10;
 /** Thinking included, so an answer of this size is never reached in normal use. */
@@ -72,6 +71,11 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
     };
   }
 
+  /** For the admin panel. Not callable from a browser. */
+  conversation(): UIMessage[] {
+    return this.messages;
+  }
+
   override async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
     try {
       return await this.answer(options);
@@ -85,7 +89,8 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
     const db = createDb(this.env.DB);
     const sessionId = this.name;
 
-    const refusal = await this.countMessage(db, options);
+    const settings = await getSettings(db);
+    const refusal = await this.countMessage(db, settings, options);
     if (refusal) return errorResponse(refusal);
     // A new message replaces an unanswered card.
     if (!options?.continuation) await rejectOpenActions(db, sessionId);
@@ -98,8 +103,8 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
     const write = writeTools(context);
 
     const result = streamText({
-      model: await getModel(this.env),
-      system: systemPrompt(Date.now()),
+      model: await getModel(this.env, settings.model),
+      system: systemPrompt(Date.now(), settings.extraPrompt),
       messages: await convertToModelMessages(messages),
       tools: {
         ...readTools(context),
@@ -130,7 +135,11 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
    * Counts the message against the limits. A turn that continues it is free, but only FREE_TURNS
    * times: the browser can start continuations at will, and it chooses the request ID.
    */
-  private async countMessage(db: Db, options?: OnChatMessageOptions) {
+  private async countMessage(
+    db: Db,
+    limits: typeof MESSAGE_LIMITS,
+    options?: OnChatMessageOptions,
+  ) {
     const { storage } = this.ctx;
     const last = await storage.get<{ requestId?: string; turns: number }>(COUNTED);
     const requestId = options?.requestId;
@@ -139,7 +148,7 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       await storage.put(COUNTED, { ...last, turns: last.turns + 1 });
       return;
     }
-    const counted = await consumeMessage(db, this.name, Date.now());
+    const counted = await consumeMessage(db, this.name, Date.now(), limits);
     if (!counted.ok) return counted.code as ChatErrorCode;
     await storage.put(COUNTED, { requestId, turns: 0 });
   }

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "react-router dev",
+    "dev:fake": "node -e \"fs.copyFileSync('.dev.vars.fake.example', '.dev.vars.fake')\" && react-router dev --mode fake --port 5174 --strictPort",
     "build": "react-router build",
     "typecheck": "cf workers types && react-router typegen && tsc",
     "lint": "biome check .",

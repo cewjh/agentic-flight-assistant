@@ -7,8 +7,6 @@ import {
 } from "ai";
 import { isDailyQuotaError } from "./errors.ts";
 
-const MODEL_ID = "gemini-3.5-flash-lite";
-
 /** The SDK retries every 429, but a used-up daily quota is not back a few seconds later. */
 const noRetryOnDailyQuota: LanguageModelMiddleware = {
   wrapStream: async ({ doStream }) => {
@@ -30,16 +28,20 @@ const noRetryOnDailyQuota: LanguageModelMiddleware = {
 };
 
 /** `vite --mode fake` and tests use a scripted model. The production build does not contain it. */
-async function baseModel(env: { GEMINI_API_KEY: string }) {
+async function baseModel(env: { GEMINI_API_KEY: string }, modelId: string) {
   if (import.meta.env.MODE === "fake" || import.meta.env.MODE === "test") {
     const { fakeModel } = await import("./fake-model.ts");
     return fakeModel();
   }
-  return createGoogle({ apiKey: env.GEMINI_API_KEY })(MODEL_ID);
+  return createGoogle({ apiKey: env.GEMINI_API_KEY })(modelId);
 }
 
-export async function getModel(env: { GEMINI_API_KEY: string }): Promise<LanguageModel> {
-  return wrapLanguageModel({ model: await baseModel(env), middleware: noRetryOnDailyQuota });
+export async function getModel(
+  env: { GEMINI_API_KEY: string },
+  modelId: string,
+): Promise<LanguageModel> {
+  const model = await baseModel(env, modelId);
+  return wrapLanguageModel({ model, middleware: noRetryOnDailyQuota });
 }
 
 /** Google recommends more than minimal thinking for agents that call tools. */

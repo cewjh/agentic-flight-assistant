@@ -163,7 +163,9 @@ function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOpti
   ) as unknown as ToolResults;
 
   if (/ayarlar/i.test(text)) {
-    return { text: `sınır=${maxOutputTokens} durdurma=${Boolean(abortSignal)}` };
+    const system = prompt.find((m) => m.role === "system")?.content ?? "";
+    const notes = system.split("The rules above win over them.")[1] ?? "";
+    return { text: `sınır=${maxOutputTokens} durdurma=${Boolean(abortSignal)}${notes}` };
   }
   if (/kota/i.test(text)) {
     throw new APICallError({

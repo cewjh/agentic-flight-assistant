@@ -21,6 +21,8 @@ export default defineConfig({
                 // Dummy values: tests never leave the machine and must not depend on .dev.vars.
                 TURNSTILE_SECRET_KEY: "test-secret",
                 GEMINI_API_KEY: "unused",
+                SESSION_SECRET: "test-session-secret",
+                ADMIN_PASSWORD: "test-admin-password",
               },
             },
           })),
