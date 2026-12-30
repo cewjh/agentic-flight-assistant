@@ -66,8 +66,10 @@ export async function searchKnowledge(
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error("Knowledge search timed out")), timeoutMs);
     });
+    // Awaited on its own: over the remote connection it is a promise that can fail by itself.
+    const instance = await namespace.get(instanceName);
     const response = await Promise.race([
-      namespace.get(instanceName).search({
+      instance.search({
         messages: [{ role: "user", content: query }],
         ai_search_options: {
           retrieval: {

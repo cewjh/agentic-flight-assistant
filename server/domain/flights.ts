@@ -169,6 +169,13 @@ export async function searchFlights(
   if (!Number.isInteger(passengers) || passengers < 1 || passengers > MAX_PASSENGERS) {
     return fail("INVALID_INPUT", `Passengers must be between 1 and ${MAX_PASSENGERS}.`);
   }
+  // An empty list would read as "no flights that day", which is wrong for a mistaken year.
+  const [first, last] = [istanbulDate(now), istanbulDate(now + DAYS_AHEAD * DAY_MS)];
+  if (input.date < first || input.date > last) {
+    return fail("INVALID_INPUT", `Tickets are on sale for ${first} to ${last}.`, {
+      nextStep: "Check the year of the date and search again, or tell the user the range.",
+    });
+  }
 
   const dayStart = istanbulInstant(input.date);
   const rows = await selectFlights(db)

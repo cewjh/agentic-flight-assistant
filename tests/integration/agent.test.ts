@@ -63,6 +63,11 @@ describe("a turn", () => {
     expect(text).toBe("Bagaj kurallarına şu an ulaşamıyorum.");
   });
 
+  test("limits the answer and can be stopped", async () => {
+    const { text } = await ask("alice", "ayarlar");
+    expect(text).toBe("sınır=8192 durdurma=true");
+  });
+
   test("reports a used-up model quota as a code", async () => {
     const { frames } = await ask("alice", "kota");
     expect(frames).toContain("MODEL_QUOTA_EXHAUSTED");

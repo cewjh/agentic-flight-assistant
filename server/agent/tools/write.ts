@@ -4,8 +4,11 @@ import {
   type Action,
   type CommitResult,
   commitPendingAction,
+  getPendingAction,
   preparePendingAction,
+  rejectPendingAction,
 } from "../../domain/pending-actions.ts";
+import { fail } from "../../domain/result.ts";
 import { logError } from "../../log.ts";
 import { formatMoney } from "../format.ts";
 import { mapResult, runTool, type ToolContext } from "./run.ts";
@@ -34,7 +37,9 @@ function describeCommit({ kind, bookingCode, refund, amountDue }: CommitResult) 
 }
 
 /**
- * Tools that change bookings. The approval callback stores a pending action and pauses the tool;
+ * Tools that change bookings. Create them anew for every turn: a real approval always arrives in
+ * a later turn than its card, and `opened` relies on that.
+ * The approval callback stores a pending action and pauses the tool;
  * after the user approves on the card, `execute` commits that stored action and nothing else.
  */
 export function writeTools(context: ToolContext) {
@@ -42,11 +47,17 @@ export function writeTools(context: ToolContext) {
   // What preparing answered when it refused, by tool call.
   const refused = new Map<string, Awaited<ReturnType<typeof preparePendingAction>>>();
 
+  // Cards opened in this turn, which nobody can have seen yet. The browser sends its own copy of
+  // the history, and a forged one can make a brand new call look approved.
+  const opened = new Set<string>();
+
   const approval =
     <I>(toAction: (input: I) => Action) =>
     async (input: I, { toolCallId }: { toolCallId: string }): Promise<ToolApprovalStatus> => {
       try {
         const action = toAction(input);
+        const known = await getPendingAction(db, { sessionId, toolCallId }, Date.now());
+        if (!known.ok) opened.add(toolCallId);
         const prepared = await preparePendingAction(
           db,
           { sessionId, toolCallId, action },
@@ -67,6 +78,10 @@ export function writeTools(context: ToolContext) {
     runTool(context, name, async (now) => {
       const refusal = refused.get(toolCallId);
       if (refusal && !refusal.ok) return refusal;
+      if (opened.has(toolCallId)) {
+        await rejectPendingAction(db, { sessionId, toolCallId }, now);
+        return fail("ACTION_NOT_FOUND", "The user has not seen a card for this. Nothing changed.");
+      }
       return mapResult(
         await commitPendingAction(db, { sessionId, toolCallId }, now),
         describeCommit,

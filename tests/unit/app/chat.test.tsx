@@ -27,7 +27,8 @@ describe("status line", () => {
       state: "done",
     });
     expect(cancel("output-available", { output: { ok: false } }).state).toBe("failed");
-    expect(cancel("output-error").state).toBe("failed");
+    // An interrupted write may have been saved.
+    expect(cancel("output-error").text).toContain("kontrol edin");
     expect(cancel("output-denied")).toEqual({ text: "Bilet iptal edilmedi", state: "declined" });
   });
 });

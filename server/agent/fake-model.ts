@@ -114,7 +114,7 @@ const SCRIPTS: Script[] = [
   },
 ];
 
-function nextStep({ prompt, toolChoice }: CallOptions): Step {
+function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOptions): Step {
   if (toolChoice?.type === "none") return { text: "Burada durup özetliyorum." };
   const lastUser = prompt.findLastIndex((message) => message.role === "user");
   const message = prompt[lastUser];
@@ -137,6 +137,9 @@ function nextStep({ prompt, toolChoice }: CallOptions): Step {
       : [],
   ) as unknown as ToolResults;
 
+  if (/ayarlar/i.test(text)) {
+    return { text: `sınır=${maxOutputTokens} durdurma=${Boolean(abortSignal)}` };
+  }
   if (/kota/i.test(text)) {
     throw new APICallError({
       message: "quota",

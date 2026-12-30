@@ -89,6 +89,7 @@ function useStickToEnd(content: unknown) {
   return { list, onScroll, followAgain: () => (follow.current = true) };
 }
 
+/** Writes that changed a booking, or may have because they were cut off. */
 const writesDone = (messages: ChatMessage[]) =>
   messages
     .flatMap((message) => message.parts)
@@ -96,8 +97,7 @@ const writesDone = (messages: ChatMessage[]) =>
       (part) =>
         isToolPart(part) &&
         isWritePart(part) &&
-        part.state === "output-available" &&
-        part.output.ok,
+        ((part.state === "output-available" && part.output.ok) || part.state === "output-error"),
     ).length;
 
 export function Conversation({

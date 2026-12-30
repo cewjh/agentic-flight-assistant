@@ -6,6 +6,7 @@ import {
   isStepCount,
   isToolUIPart,
   streamText,
+  type UIMessage,
 } from "ai";
 import { createDb, type Db } from "../db/client.ts";
 import { rejectOpenActions, rejectPendingAction } from "../domain/pending-actions.ts";
@@ -53,6 +54,21 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
   // The SDK's own handler prints the whole error object.
   override onError(connectionOrError: unknown, error?: unknown) {
     logError("agent failed", error ?? connectionOrError);
+  }
+
+  /**
+   * A tool cut off by Stop or a restart. The SDK would record that it did not run, but a booking
+   * change may have been saved just before.
+   */
+  protected override repairInterruptedToolPart(part: UIMessage["parts"][number]) {
+    const repaired = super.repairInterruptedToolPart(part);
+    if (!isToolUIPart(repaired) || repaired.state !== "output-error") return repaired;
+    if (!isToolUIPart(part) || part.state === "approval-requested") return repaired;
+    return {
+      ...repaired,
+      errorText:
+        "Interrupted. It may or may not have been carried out. Call list_my_bookings before you say anything about the result.",
+    };
   }
 
   override async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {

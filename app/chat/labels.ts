@@ -55,11 +55,15 @@ export function toolLabel(part: ToolPart): {
       ? { text: done(part.output.data as never), state: "done" }
       : { text: failed, state: "failed" };
   }
-  if (part.state === "output-error") return { text: failed, state: "failed" };
+  const isWrite = /book_flight|cancel_booking|change_booking_date/.test(part.type);
+  if (part.state === "output-error") {
+    // Cut off by Stop or a restart, so the change may have been saved.
+    const text = isWrite ? "İşlem yarıda kaldı, Biletlerim sayfasından kontrol edin" : failed;
+    return { text, state: "failed" };
+  }
   // The visitor said no, so this is not a fault.
   if (part.state === "output-denied") return { text: failed, state: "declined" };
   // Nothing is being cancelled or booked before the user has approved it.
-  const isWrite = /book_flight|cancel_booking|change_booking_date/.test(part.type);
   if (isWrite && part.state !== "approval-responded") {
     return { text: "İşlem hazırlanıyor…", state: "running" };
   }

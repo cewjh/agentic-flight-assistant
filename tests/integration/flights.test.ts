@@ -103,6 +103,11 @@ describe("searchFlights", () => {
     expect(await code({ destination: "AKK" })).toBe("NO_ROUTE");
     expect(await code({ date: "11.01.2027" })).toBe("INVALID_INPUT");
     expect(await code({ passengers: 0 })).toBe("INVALID_INPUT");
+    // A year too early, yesterday, the last day on sale, the day after it.
+    expect(await code({ date: "2026-01-11" })).toBe("INVALID_INPUT");
+    expect(await code({ date: "2027-01-09" })).toBe("INVALID_INPUT");
+    expect(await code({ date: "2027-02-09" })).toBe("ok");
+    expect(await code({ date: "2027-02-10" })).toBe("INVALID_INPUT");
   });
 });
 
