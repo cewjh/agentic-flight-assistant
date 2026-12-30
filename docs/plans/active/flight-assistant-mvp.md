@@ -41,7 +41,7 @@
 | CLI          | `cf`; Commit 1'de sorun çıkarsa Wrangler              | Cloudflare'in yeni projeler için önerisi                  |
 | Plan         | Workers Free ile başla                                | LLM ve DB beklemek CPU sayılmaz; ilk deploy'da ölçülür    |
 
-**2026-12-30'da npm'de görülen sürümler (pinlenecek):** `ai` 7.1.23, `@ai-sdk/react` 4.0.219, `@ai-sdk/google` 4.0.150, `agents` 0.39.0, `@cloudflare/ai-chat` 0.13.1, `cf` 1.4.0, `wrangler` 4.177.0, `@cloudflare/vite-plugin` 2.2.3, `@cloudflare/vitest-plugin` 1.13.2, `react-router` ve `@react-router/dev` 8.5.5, `react` 19.3.1, `vite` 8.4.6, `vitest` 5.1.2, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, `zod` 4.6.7, `@json-render/core` ve `@json-render/react` 0.24.0, `tailwindcss` 4.3.5, `@biomejs/biome` 2.6.12, `@playwright/test` 1.66.1, `typescript` 7.1.2, `@langfuse/client`, `@langfuse/otel` ve `@langfuse/tracing` 6.3.0.
+**2026-12-30'da npm'de görülen sürümler (pinlenecek):** `ai` 7.1.22, `@ai-sdk/react` 4.0.218, `@ai-sdk/google` 4.0.149, `agents` 0.38.1, `@cloudflare/ai-chat` 0.13.0, `cf` 1.4.0, `wrangler` 4.177.0, `@cloudflare/vite-plugin` 2.2.3, `@cloudflare/vitest-plugin` 1.13.2, `react-router` ve `@react-router/dev` 8.5.5, `react` 19.3.1, `vite` 8.4.6, `vitest` 5.1.2, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, `zod` 4.6.7, `@json-render/core` ve `@json-render/react` 0.24.0, `tailwindcss` 4.3.5, `@biomejs/biome` 2.6.12, `@playwright/test` 1.66.1, `typescript` 7.1.2, `@langfuse/client`, `@langfuse/otel` ve `@langfuse/tracing` 6.3.0.
 
 `agents`, `@cloudflare/ai-chat` ve `@json-render/*` 1.0 öncesi: `^` kullanma, tam sürüm yaz.
 

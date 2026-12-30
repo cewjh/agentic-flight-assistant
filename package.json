@@ -18,11 +18,11 @@
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@ai-sdk/google": "4.0.150",
-    "@ai-sdk/react": "4.0.219",
-    "@cloudflare/ai-chat": "0.13.1",
-    "agents": "0.39.0",
-    "ai": "7.1.23",
+    "@ai-sdk/google": "4.0.149",
+    "@ai-sdk/react": "4.0.218",
+    "@cloudflare/ai-chat": "0.13.0",
+    "agents": "0.38.1",
+    "ai": "7.1.22",
     "isbot": "5.1.36",
     "react": "19.3.1",
     "react-dom": "19.3.1",

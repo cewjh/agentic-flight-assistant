@@ -16,5 +16,4 @@
 
 ## Açık sorular
 
-- `.env` içindeki `CLOUDFLARE_API_TOKEN` boş. Bilgi tabanı adımı (commit 8) ve otomatik deploy (commit 17) için gerekli.
 - Teslim tarihi ve okul şartları sonraya bırakıldı.

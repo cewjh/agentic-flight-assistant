@@ -24,6 +24,7 @@ A demo website of one fictional airline with a tool-using chat agent. Every book
 - **Tools return `{ ok: false, code, message, retryable }` for expected failures** instead of throwing.
 - **Use `cf`, not Wrangler.** Do not add a Wrangler config file. `cf d1 migrations apply` targets the live database unless you pass `--local`.
 - **`agents`, `@cloudflare/ai-chat` and `@json-render/*` are pre-1.0:** pin exact versions. `tests/contract/` pins the approval behaviour we depend on; run it after every upgrade of these or of `ai`.
+- **pnpm rejects packages published less than 24 hours ago**, and CI fails on them. Pick an older version; do not relax the rule or add exclusions.
 - Money is an integer in kuruş. Time is stored in UTC and shown in `Europe/Istanbul`. Use the `tr` locale for case-insensitive matching.
 - User-facing text is Turkish. Code, comments and commit messages are English.
 
