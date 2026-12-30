@@ -29,3 +29,33 @@ jobs:
       - run: test -d .cloudflare/output && ! grep -rlE "MockLanguageModel|__eval/" --include=*.js .cloudflare/output
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One deploy at a time, and never stopped halfway.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Migrations only add to the schema, so the version still running keeps working.
+      - run: pnpm db:migrate:live
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: pnpm cf deploy --prebuilt
+        env: *cloudflare
+      - run: pnpm kb:sync kb
+        env: *cloudflare

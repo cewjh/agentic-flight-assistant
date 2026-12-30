@@ -6,7 +6,7 @@ import { copyFileSync, rmSync } from "node:fs";
 const mode = process.argv[2] === "eval" ? "eval" : "fake";
 const port = mode === "eval" ? 5175 : 5174;
 const STATE = `.wrangler/${mode}`;
-const DATABASE = "00000000-0000-4000-8000-000000000000";
+const DATABASE = "d12d3a8f-098d-47ef-8f32-b69c084ffb72";
 
 // `CI` keeps the site from connecting to a Cloudflare account, so anyone can run the scripted one.
 const env = mode === "fake" ? { ...process.env, CI: "true" } : process.env;

@@ -27,19 +27,43 @@ const noRetryOnDailyQuota: LanguageModelMiddleware = {
   },
 };
 
+/** The gateway in the Cloudflare account. Its policy caps what the model may cost per day. */
+const GATEWAY = "flight-assistant";
+const GOOGLE = "https://generativelanguage.googleapis.com/";
+
+/** Sends Google's requests through AI Gateway. The binding signs them, so no gateway token exists. */
+export function gatewayFetch(ai: Pick<Ai, "gateway">): typeof fetch {
+  return async (input, init) => {
+    const url = String(input);
+    if (!url.startsWith(GOOGLE)) throw new Error("Unexpected model address");
+    return ai.gateway(GATEWAY).run(
+      {
+        provider: "google-ai-studio",
+        endpoint: url.slice(GOOGLE.length),
+        headers: Object.fromEntries(new Headers(init?.headers)),
+        query: JSON.parse(String(init?.body)),
+      },
+      init?.signal ? { signal: init.signal } : {},
+    );
+  };
+}
+
+type ModelEnv = { GEMINI_API_KEY: string; AI: Ai };
+
 /** `vite --mode fake` and tests use a scripted model. The production build does not contain it. */
-async function baseModel(env: { GEMINI_API_KEY: string }, modelId: string) {
+async function baseModel(env: ModelEnv, modelId: string) {
   if (import.meta.env.MODE === "fake" || import.meta.env.MODE === "test") {
     const { fakeModel } = await import("./fake-model.ts");
     return fakeModel();
   }
-  return createGoogle({ apiKey: env.GEMINI_API_KEY })(modelId);
+  return createGoogle({
+    apiKey: env.GEMINI_API_KEY,
+    // Development and evals call Google directly with the free key.
+    ...(import.meta.env.PROD && { fetch: gatewayFetch(env.AI) }),
+  })(modelId);
 }
 
-export async function getModel(
-  env: { GEMINI_API_KEY: string },
-  modelId: string,
-): Promise<LanguageModel> {
+export async function getModel(env: ModelEnv, modelId: string): Promise<LanguageModel> {
   const model = await baseModel(env, modelId);
   return wrapLanguageModel({ model, middleware: noRetryOnDailyQuota });
 }

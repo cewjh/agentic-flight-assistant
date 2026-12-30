@@ -17,7 +17,7 @@ const PAUSE_MS = 4_000;
 try {
   process.loadEnvFile(".dev.vars");
 } catch {
-  // In CI the keys are in the environment.
+  // The keys may be in the environment instead.
 }
 
 type Input = { scenario: string; group: Group; run: number };

@@ -6,10 +6,11 @@ import {
   StreamProviderError,
   type UIMessage,
 } from "ai";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { chatErrorCode } from "../../../server/agent/errors.ts";
 import { formatMoney, formatTime } from "../../../server/agent/format.ts";
 import { modelHistory } from "../../../server/agent/history.ts";
+import { gatewayFetch } from "../../../server/agent/model.ts";
 import { systemPrompt } from "../../../server/agent/prompt.ts";
 import { readTools } from "../../../server/agent/tools/read.ts";
 import type { ToolContext } from "../../../server/agent/tools/run.ts";
@@ -86,6 +87,7 @@ describe("chatErrorCode", () => {
 
   test.each([
     [apiError(429, "GenerateRequestsPerDayPerProject"), "MODEL_QUOTA_EXHAUSTED"],
+    [apiError(429, '{"error":{"message":"Spending limit exceeded"}}'), "MODEL_QUOTA_EXHAUSTED"],
     [apiError(429, "GenerateRequestsPerMinute"), "MODEL_BUSY"],
     [
       new StreamProviderError({
@@ -104,5 +106,40 @@ describe("chatErrorCode", () => {
     ],
   ])("maps error %#", (error, code) => {
     expect(chatErrorCode(error)).toBe(code);
+  });
+});
+
+describe("gatewayFetch", () => {
+  const setup = () => {
+    const run = vi.fn(async (..._: unknown[]) => new Response("ok"));
+    return { run, fetch: gatewayFetch({ gateway: () => ({ run }) } as never) };
+  };
+
+  test("hands the request to the gateway unchanged", async () => {
+    const { run, fetch } = setup();
+    const { signal } = new AbortController();
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/m:streamGenerateContent?alt=sse";
+    await fetch(url, {
+      method: "POST",
+      headers: { "x-goog-api-key": "k" },
+      body: '{"a":1}',
+      signal,
+    });
+    expect(run).toHaveBeenCalledWith(
+      {
+        provider: "google-ai-studio",
+        endpoint: "v1beta/models/m:streamGenerateContent?alt=sse",
+        headers: { "x-goog-api-key": "k" },
+        query: { a: 1 },
+      },
+      { signal },
+    );
+  });
+
+  test("sends the key nowhere else", async () => {
+    const { run, fetch } = setup();
+    await expect(fetch("https://evil.test/", { body: "{}" })).rejects.toThrow("Unexpected");
+    expect(run).not.toHaveBeenCalled();
   });
 });

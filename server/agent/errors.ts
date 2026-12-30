@@ -17,16 +17,20 @@ export type ChatErrorCode =
   | "MODEL_UNAVAILABLE"
   | "TOOL_ERROR";
 
-/** Google names the exceeded quota, for example "GenerateRequestsPerDayPerProjectPerModel". */
+/**
+ * Google names the exceeded quota, for example "GenerateRequestsPerDayPerProjectPerModel". AI
+ * Gateway answers "Spending limit exceeded" once the daily budget is used up.
+ */
+const DAILY_LIMIT = /PerDay|spending limit exceeded/i;
 export function isDailyQuotaError(error: unknown): boolean {
   if (APICallError.isInstance(error)) {
-    return error.statusCode === 429 && /PerDay/i.test(error.responseBody ?? "");
+    return error.statusCode === 429 && DAILY_LIMIT.test(error.responseBody ?? "");
   }
   // A limit that is hit after the answer has started.
   return (
     StreamProviderError.isInstance(error) &&
     error.statusCode === 429 &&
-    /PerDay/i.test(JSON.stringify(error.data ?? ""))
+    DAILY_LIMIT.test(JSON.stringify(error.data ?? ""))
   );
 }
 

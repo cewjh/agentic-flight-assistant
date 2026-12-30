@@ -1,0 +1,55 @@
+# Real model and quota, so only when something changes what the agent does. It reports, it does not
+# hold back a deploy: a busy free tier must not block a fix.
+name: Eval
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - server/agent/**
+      - server/kb/**
+      - server/domain/**
+      - kb/**
+      - evals/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The site reads its secrets from this file. Test values except for the model key.
+      - run: |
+          grep -vE "^(#|GEMINI_API_KEY)" .dev.vars.fake.example > .dev.vars
+          echo "GEMINI_API_KEY=$GEMINI_API_KEY" >> .dev.vars
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # The evals search the development copy of the knowledge base.
+      - run: pnpm kb:sync kb-dev
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: pnpm eval
+        env:
+          # `CI` would cut the site off from the knowledge base.
+          CI: ""
+          EVAL_NAME: ${{ github.sha }}-${{ github.run_attempt }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

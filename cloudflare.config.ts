@@ -15,19 +15,23 @@ const worker = defineWorker({
   exports: { FlightAgent: exports.durableObject({ storage: "sqlite" }) },
 });
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
     ...worker,
     env: {
-      // Placeholder ID until the database is created for the first deploy. `cf d1 migrations
-      // apply --local` accepts only an ID, so `db:migrate:local` in package.json repeats it.
-      DB: bindings.d1({ name: "flight-assistant", id: "00000000-0000-4000-8000-000000000000" }),
+      // `cf d1 migrations apply` accepts only an ID, so package.json and scripts/dev-isolated.ts
+      // repeat it.
+      DB: bindings.d1({ name: "flight-assistant", id: "d12d3a8f-098d-47ef-8f32-b69c084ffb72" }),
       // Knowledge base. AI Search has no local version, so `pnpm dev` queries the account.
       AI_SEARCH: bindings.aiSearchNamespace({ namespace: "default", dev: { remote: true } }),
       // Agent traces go here. They are stored only when agent tracing is on in the account.
       OTLP: bindings.otlp(),
-      // Cloudflare's test key, which always passes. The live key replaces it at the first deploy.
-      TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
+      // The live model is called through AI Gateway, which holds the daily budget.
+      AI: bindings.ai(),
+      // Outside the live site, Cloudflare's test key, which always passes.
+      TURNSTILE_SITE_KEY: bindings.text(
+        mode === "production" ? "0x4AAAAAAHKIC0DafjfHOJta" : "1x00000000000000000000AA",
+      ),
       TURNSTILE_SECRET_KEY: bindings.secret(),
       GEMINI_API_KEY: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
@@ -37,4 +41,4 @@ export default defineConfig({
     // 00:10 in Istanbul.
     triggers: [triggers.scheduled({ schedule: "10 21 * * *" })],
   },
-});
+}));
