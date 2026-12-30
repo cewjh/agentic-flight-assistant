@@ -8,12 +8,15 @@ const port = mode === "eval" ? 5175 : 5174;
 const STATE = `.wrangler/${mode}`;
 const DATABASE = "00000000-0000-4000-8000-000000000000";
 
+// `CI` keeps the site from connecting to a Cloudflare account, so anyone can run the scripted one.
+const env = mode === "fake" ? { ...process.env, CI: "true" } : process.env;
+
 if (mode === "fake") copyFileSync(".dev.vars.fake.example", ".dev.vars.fake");
 rmSync(STATE, { recursive: true, force: true });
 for (const command of [
   `pnpm cf d1 migrations apply ${DATABASE} --local --persist-to ${STATE}`,
   `pnpm react-router dev --mode ${mode} --port ${port} --strictPort`,
 ]) {
-  const { status } = spawnSync(command, { stdio: "inherit", shell: true });
+  const { status } = spawnSync(command, { stdio: "inherit", shell: true, env });
   if (status !== 0) process.exit(status ?? 1);
 }

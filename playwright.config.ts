@@ -17,8 +17,6 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm dev:fake",
-    // `CI` keeps the server from connecting to the Cloudflare account.
-    env: { CI: "true" },
     url,
     timeout: 90_000,
   },
