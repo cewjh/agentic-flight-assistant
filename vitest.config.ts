@@ -13,6 +13,11 @@ export default defineConfig({
         plugins: [cloudflareTest({ config: true })],
         test: { name: "integration", include: ["tests/integration/**/*.test.ts"] },
       },
+      {
+        extends: true,
+        plugins: [cloudflareTest({ config: "./tests/contract/fixture/cloudflare.config.ts" })],
+        test: { name: "contract", include: ["tests/contract/**/*.test.ts"] },
+      },
     ],
   },
   resolve: { tsconfigPaths: true },

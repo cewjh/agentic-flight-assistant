@@ -135,7 +135,12 @@ Para tam sayı ve kuruş cinsindendir. Zaman UTC saklanır, `Europe/Istanbul` il
 
 Onay süresi 10 dakika (öneri).
 
-**Belirsizlik:** AI SDK 7 dokümanı `toolApproval` kullanıyor ve `needsApproval`'ı eskimiş sayıyor; Cloudflare dokümanı hâlâ `needsApproval` gösteriyor. Commit 2 bunu dener. İkisi de çalışmazsa kart butonu `POST /api/pending-actions/:id/confirm` çağırır; 2, 5 ve 6. adımlar aynı kalır.
+**Commit 2 sonucu (2026-12-30, `tests/contract/`):** `streamText`'in `toolApproval` ayarı `AIChatAgent` içinde çalışıyor; ayrı onay endpoint'i gerekmez.
+- Onaydan sonra SDK kuralı ikinci kez çalıştırır. `preparePendingAction()` bu yüzden aynı `tool_call_id` için aynı satırı döndürmek zorunda.
+- Hazırlık başarısızsa callback `undefined` döner; `execute` bekleyen kayıt bulamaz ve hata sonucu verir. Bekleyen kayıt yoksa asla yazılmaz.
+- Çift onay mesajı ve istemcinin gönderdiği sahte "onaylandı" geçmişi tool'u çalıştırmadı.
+- `sendIdentityOnConnect: false` verilir, yoksa oturum ID'si istemciye gönderilir.
+- Test modeli: `ai/test` içindeki `MockLanguageModelV4`.
 
 ### 5.4 Kurallar (öneri, `server/domain/policy.ts` tek kaynak)
 
@@ -197,7 +202,7 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - React Router 8, `cf`, Tailwind, Biome, Vitest eklentisi. Ana sayfa prerender edilir.
   - Sonuç: `cf` 1.4.0, React Router 8.5.5, Vitest eklentisi ve TypeScript 7 birlikte çalışıyor; Wrangler gerekmedi. `create-cloudflare` emekli, iskelet `create-react-router` + `cf init` ile kuruldu.
   - Kanıt: `pnpm verify` (lint, typecheck, test, build) ve `pnpm dev` ile sayfa açılır.
-- [ ] **2.** `test(agent): prove approval flow`
+- [x] **2.** `test(agent): prove approval flow`
   - Sahte modelle küçük agent: tool çağrısı → onay → `execute`; ret; sayfa yenileyince onayın korunması; agent adını sunucunun seçmesi; geliştirme ortamında HTTP'den tur başlatma (`saveMessages`).
   - Kanıt: entegrasyon testi. Sonuç 5.3'teki belirsizliği kapatır ve buraya yazılır. **Bu bitmeden 7 ve sonrası başlamaz.**
 - [ ] **3.** `docs(repo): add agent context, hooks and CI checks`

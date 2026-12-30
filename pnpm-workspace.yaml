@@ -2,3 +2,4 @@ allowBuilds:
   workerd: true
   esbuild: true
   sharp: false
+  core-js-pure: false
