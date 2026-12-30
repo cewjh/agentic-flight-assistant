@@ -255,9 +255,10 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - Kanıt: geçersiz spec düz listeye düşer; spec'e yazılan sahte fiyat ekrana çıkmaz.
   - Sonuç (2026-12-31): ikisi de testli; döngü içeren spec de reddediliyor (json-render bunu kontrol etmiyor). Bileşenler metin veya sayı almaz, "en ucuz" gibi kazananları kod bulur. Gerçek Gemini tarih sorusunda tablo + vurgu, "Basic mi Flex mi" sorusunda kural tablosu kurdu.
   - Bu sırada bulunan hata: model aralık sonunda "5 Ocak"ı geçen yıl sandı. Prompt kuralı eklendi; `search_flights` satış aralığı dışındaki tarihe boş liste yerine hata döner.
-- [ ] **13.** `feat(admin): add admin panel`
+- [x] **13.** `feat(admin): add admin panel`
   - Doküman yükleme, listeleme, silme; model, ek prompt ve limit ayarı; konuşmalar ve tool kayıtları (salt okunur).
   - Kanıt: girişsiz istek 401 alır; yüklenen doküman aramada bulunur, silinen bulunmaz.
+  - Sonuç: girişsiz bütün sayfalar 401 verdi. `kb-dev`'e yüklenen deneme dokümanı 22 saniye sonra aramada bulundu, silindikten 6 saniye sonra bulunmadı.
 
 **Kalite ve yayın**
 

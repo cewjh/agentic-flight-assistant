@@ -1,4 +1,5 @@
 import { AIChatAgent, type OnChatMessageOptions } from "@cloudflare/ai-chat";
+import { cloudflareTelemetry } from "agents/observability/ai";
 import {
   convertToModelMessages,
   createUIMessageStream,
@@ -44,6 +45,13 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
   // The name is the session ID, which must not reach the browser.
   static override options = { sendIdentityOnConnect: false };
   override maxPersistedMessages = 100;
+  /**
+   * Messages and tool results are recorded; the prompt and tool texts are the same every time.
+   * Production only: the binding has no local version, and local chats do not belong there.
+   */
+  override tracing = import.meta.env.PROD
+    ? { exporter: this.env.OTLP, systemInstructions: false, tools: false }
+    : undefined;
   override messageConcurrency = "drop" as const;
 
   /** The SDK would let the URL name a nested agent, and the name is the session. */
@@ -120,6 +128,9 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       // The last step has to answer, or the user would see nothing.
       prepareStep: ({ stepNumber }) =>
         stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined,
+      ...(this.tracing && {
+        telemetry: { integrations: [cloudflareTelemetry({ tracing: this.tracing })] },
+      }),
       maxRetries: 2,
       streamRetries: 1,
       providerOptions: MODEL_OPTIONS,

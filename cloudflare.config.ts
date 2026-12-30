@@ -24,6 +24,8 @@ export default defineConfig({
       DB: bindings.d1({ name: "flight-assistant", id: "00000000-0000-4000-8000-000000000000" }),
       // Knowledge base. AI Search has no local version, so `pnpm dev` queries the account.
       AI_SEARCH: bindings.aiSearchNamespace({ namespace: "default", dev: { remote: true } }),
+      // Agent traces go here. They are stored only when agent tracing is on in the account.
+      OTLP: bindings.otlp(),
       // Cloudflare's test key, which always passes. The live key replaces it at the first deploy.
       TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
       TURNSTILE_SECRET_KEY: bindings.secret(),

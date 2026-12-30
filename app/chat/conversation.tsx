@@ -182,6 +182,10 @@ export function Conversation({
                 Merhaba. Uçuş arayabilir, biletlerinizi gösterebilir, bilet alabilir, değiştirebilir
                 veya iptal edebilirim.
               </p>
+              <p className="mt-3 text-sm text-gri">
+                Bu bir demo: gerçek kişisel bilgi yazmayın. Sohbetler kaydedilir ve 7 gün
+                kullanılmayınca silinir.
+              </p>
               <ul className="mt-4 space-y-2">
                 {STARTERS.map((text) => (
                   <li key={text}>
