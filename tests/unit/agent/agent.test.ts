@@ -112,10 +112,13 @@ describe("chatErrorCode", () => {
 describe("gatewayFetch", () => {
   const setup = () => {
     const run = vi.fn(async (..._: unknown[]) => new Response("ok"));
-    return { run, fetch: gatewayFetch({ gateway: () => ({ run }) } as never) };
+    return {
+      run,
+      fetch: gatewayFetch({ gateway: () => ({ run }) } as never, "gemini-3.5-flash-lite"),
+    };
   };
 
-  test("hands the request to the gateway unchanged", async () => {
+  test("hands the request to the gateway with its price", async () => {
     const { run, fetch } = setup();
     const { signal } = new AbortController();
     const url =
@@ -130,7 +133,14 @@ describe("gatewayFetch", () => {
       {
         provider: "google-ai-studio",
         endpoint: "v1beta/models/m:streamGenerateContent?alt=sse",
-        headers: { "x-goog-api-key": "k" },
+        headers: {
+          "x-goog-api-key": "k",
+          "cf-aig-custom-cost": JSON.stringify({
+            per_token_in: 0.3 / 1e6,
+            per_token_out: 2.5 / 1e6,
+            per_cache_read_token: 0.03 / 1e6,
+          }),
+        },
         query: { a: 1 },
       },
       { signal },

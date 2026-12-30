@@ -10,6 +10,7 @@ on:
       - server/agent/**
       - server/kb/**
       - server/domain/**
+      - server/settings.ts
       - kb/**
       - evals/**
 

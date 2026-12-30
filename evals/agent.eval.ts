@@ -1,5 +1,5 @@
 // Runs the scenarios against the real model and stores the results in Langfuse. Usage: pnpm eval
-// EVAL_RUNS=3 repeats every scenario; EVAL_ONLY="bilet" picks scenarios by name; EVAL_NAME labels
+// EVAL_RUNS=3 repeats every scenario; EVAL_ONLY="bilet" picks scenarios by name or group; EVAL_NAME labels
 // the run in Langfuse.
 import { LangfuseClient } from "@langfuse/client";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
@@ -49,7 +49,7 @@ async function play({ scenario }: Input): Promise<Output> {
 test("the agent passes the scenarios", async () => {
   const only = process.env.EVAL_ONLY?.toLocaleLowerCase("tr");
   const picked = SCENARIOS.filter(
-    ({ name }) => !only || name.toLocaleLowerCase("tr").includes(only),
+    ({ name, group }) => !only || `${name} ${group}`.toLocaleLowerCase("tr").includes(only),
   );
   const runs = Number(process.env.EVAL_RUNS ?? 1);
   const data = Array.from({ length: runs }, (_, i) =>
