@@ -265,14 +265,19 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 - [ ] **14.** `feat(observability): add logs and agent traces`
   - Hesapta agent tracing açılır; `OTLP: bindings.otlp()` ve AI SDK 7 için `cloudflareTelemetry({ tracing: this.tracing })`. `wrapAISDK()` aynı çağrıda kullanılmaz.
   - Kanıt: bir konuşma Agents ekranında model, tool ve D1 adımlarıyla görünür.
-- [ ] **15.** `test(e2e): cover main user flows`
+- [x] **15.** `test(e2e): cover main user flows`
   - Kanıt: `pnpm test:e2e` ana senaryo, ret, bilet alma, admin girişi.
-- [ ] **16.** `test(evals): add agent evals with langfuse`
+  - Sonuç (2026-12-31): 12/12 geçti. Durdurma ve bağlantı kopması da testli; düzeltme geri alınınca testler kırılıyor.
+- [x] **16.** `test(evals): add agent evals with langfuse`
   - Bölüm 7'deki 15 senaryo. Eval, lokal sunucuyu yalnızca geliştirmede var olan HTTP ucundan sürer.
   - `@opentelemetry/sdk-node` için `>=0.202.0 <0.300.0` pinlenir; son sürüm 0.303, Langfuse 6.3 bunu desteklemiyor.
   - Kanıt: `pnpm eval` puan tablosu basar, sonuç Langfuse'ta görünür; canlı build'de eval ucu 404 döner.
+  - Sonuç (2026-12-31), her senaryo 3 kez, gerçek Gemini: `medium` 45/45 (senaryo başına 7,8 sn), `low` 43/45 (6,8 sn). `medium` kaldı.
+  - İlk turda iki düzeltme yapıldı: prompt, dokümanda geçmeyen bir şeye "yok" demeyi yasaklıyor (gerçek hata); "en ucuz güne taşı" sorusu belirsizdi, soru netleştirildi, beklenen sonuç değişmedi.
+  - Free kota dakikada birkaç senaryoya yetiyor; `MODEL_BUSY` alan senaryo bekleyip yeniden denenir ve hata sayılmaz.
 - [ ] **17.** `ci(deploy): add deploy pipeline`
   - `main`: kontroller → D1 migration → deploy. Eval işi yalnızca prompt, tool veya agent dosyası değişince çalışır. AI Gateway ve bütçe kuralı canlı model çağrısının önüne konur.
+  - Gateway'de eski "spend limits" yerine **policy** kullanıldı: herkes, bütün modeller, UTC gününde 1 dolar (öneri). Gateway istek kaydı kapalı, sohbet içeriği orada birikmez.
   - İlk deploy onaylı, testler geçmeden yapılmaz. Ardından sayfa ve agent CPU süresi ölçülür; Free sınırı (sayfa isteğinde 10 ms) aşılırsa 5 dolarlık Workers Paid kararı repo sahibine sorulur.
   - Kanıt: canlıda ana senaryo gerçek modelle bir kez çalışır, CPU değerleri buraya yazılır.
 - [ ] **18.** `docs(repo): add architecture guide and archive plan`

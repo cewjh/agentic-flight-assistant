@@ -44,5 +44,5 @@ export async function getModel(
   return wrapLanguageModel({ model, middleware: noRetryOnDailyQuota });
 }
 
-/** Google recommends more than minimal thinking for agents that call tools. */
+/** Measured with the evals: `low` is a second faster, but made mistakes that `medium` did not. */
 export const MODEL_OPTIONS = { google: { thinkingConfig: { thinkingLevel: "medium" } } } as const;
