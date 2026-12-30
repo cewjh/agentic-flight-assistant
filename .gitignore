@@ -2,6 +2,7 @@
 .dev.vars*
 .prod.vars*
 .env*
+!*.example
 
 # Bagimlilik ve cikti
 node_modules/

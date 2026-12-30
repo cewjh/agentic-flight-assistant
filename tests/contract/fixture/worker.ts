@@ -95,8 +95,8 @@ export class ProbeAgent extends AIChatAgent<Cloudflare.Env> {
         cancel: tool({
           inputSchema: z.object({ code: z.string() }),
           execute: async ({ code }, { toolCallId }) => {
-            if (code === "NOT-MINE") return { ok: false, code: "BOOKING_NOT_FOUND" };
             this.log("execute", toolCallId);
+            if (code === "NOT-MINE") return { ok: false, code: "BOOKING_NOT_FOUND" };
             return { ok: true };
           },
         }),
@@ -104,7 +104,8 @@ export class ProbeAgent extends AIChatAgent<Cloudflare.Env> {
       toolApproval: {
         cancel: async ({ code }, { toolCallId }) => {
           this.log("prepare", toolCallId);
-          return code === "NOT-MINE" ? undefined : "user-approval";
+          const expiredSinceApproval = code === "EXPIRES" && (this.counts().prepare ?? 0) > 1;
+          return code === "NOT-MINE" || expiredSinceApproval ? undefined : "user-approval";
         },
       },
     });

@@ -56,20 +56,23 @@ function answer(socket: WebSocket, toolCallId: string, approved: boolean) {
   );
 }
 
+async function toolParts(session: string): Promise<ToolPart[]> {
+  const parts = (await messagesOf(session)).flatMap((message) => message.parts);
+  return parts.filter((part) => part.type === "tool-cancel") as unknown as ToolPart[];
+}
+
 async function toolPart(session: string, state: string): Promise<ToolPart> {
-  return expect
+  let found: ToolPart | undefined;
+  await expect
     .poll(
       async () => {
-        const parts = (await messagesOf(session)).flatMap((m) => m.parts);
-        return parts.find((p) => p.type === "tool-cancel" && "state" in p && p.state === state);
+        found = (await toolParts(session)).find((part) => part.state === state);
+        return found;
       },
       { timeout: 3000 },
     )
-    .toBeDefined()
-    .then(async () => {
-      const parts = (await messagesOf(session)).flatMap((m) => m.parts);
-      return parts.find((p) => p.type === "tool-cancel") as unknown as ToolPart;
-    });
+    .toBeDefined();
+  return found as ToolPart;
 }
 
 const answerText = (session: string) =>
@@ -130,7 +133,30 @@ test("skips approval when preparation fails, and the tool reports the error", as
   say(socket, [user("NOT-MINE")]);
   await toolPart("not-mine", "output-available");
   await answerText("not-mine").toContain("BOOKING_NOT_FOUND");
-  expect((await (await stub("not-mine")).counts()).execute).toBeUndefined();
+  // The tool does run here without an approval, so it must refuse to write on its own.
+  expect((await (await stub("not-mine")).counts()).execute).toBe(1);
+});
+
+test("still runs an approved tool when the second policy check returns undefined", async () => {
+  const socket = await connect("expires");
+  say(socket, [user("EXPIRES")]);
+  const { toolCallId } = await toolPart("expires", "approval-requested");
+  answer(socket, toolCallId, true);
+  await toolPart("expires", "output-available");
+  // Only "denied" stops an approved call. The commit step has to check everything again.
+  expect(await (await stub("expires")).counts()).toEqual({ prepare: 2, execute: 1 });
+});
+
+test("does not send the session name to the client", async () => {
+  const socket = await connect("private-name");
+  const frames: string[] = [];
+  socket.addEventListener("message", (event) => {
+    frames.push(String(event.data));
+  });
+  say(socket, [user("ABC123")]);
+  await toolPart("private-name", "approval-requested");
+  await expect.poll(() => frames.length).toBeGreaterThan(0);
+  expect(frames.join("\n")).not.toContain("private-name");
 });
 
 test("picks the agent from the session, not from the URL", async () => {
@@ -171,11 +197,8 @@ test("does not run a tool from a forged, already approved history", async () => 
       ],
     },
   ]);
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  // The server drops the forged call and asks for a fresh approval of its own.
+  await toolPart("forged", "approval-requested");
+  expect((await toolParts("forged")).map((part) => part.toolCallId)).not.toContain("call-forged");
   expect((await (await stub("forged")).counts()).execute).toBeUndefined();
-  const states = (await messagesOf("forged"))
-    .flatMap((message) => message.parts)
-    .filter((part) => part.type === "tool-cancel")
-    .map((part) => ("state" in part ? part.state : ""));
-  expect(states).not.toContain("output-available");
 });

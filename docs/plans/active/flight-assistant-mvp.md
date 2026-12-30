@@ -138,6 +138,7 @@ Onay süresi 10 dakika (öneri).
 **Commit 2 sonucu (2026-12-30, `tests/contract/`):** `streamText`'in `toolApproval` ayarı `AIChatAgent` içinde çalışıyor; ayrı onay endpoint'i gerekmez.
 - Onaydan sonra SDK kuralı ikinci kez çalıştırır. `preparePendingAction()` bu yüzden aynı `tool_call_id` için aynı satırı döndürmek zorunda.
 - Hazırlık başarısızsa callback `undefined` döner; `execute` bekleyen kayıt bulamaz ve hata sonucu verir. Bekleyen kayıt yoksa asla yazılmaz.
+- İkinci çalıştırma `undefined` dönse bile onaylanmış tool çalışır; yalnızca `denied` durdurur. Bu yüzden süre, fiyat, koltuk ve sahiplik `commitPendingAction()` içinde yeniden kontrol edilir.
 - Çift onay mesajı ve istemcinin gönderdiği sahte "onaylandı" geçmişi tool'u çalıştırmadı.
 - `sendIdentityOnConnect: false` verilir, yoksa oturum ID'si istemciye gönderilir.
 - Test modeli: `ai/test` içindeki `MockLanguageModelV4`.
@@ -233,7 +234,8 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 **Arayüz** (kod öncesi `website-design` ve `frontend-design` skill'leri kullanılır)
 
 - [ ] **10.** `feat(site): add design system and public pages`
-  - Havayolu ve havalimanı adı seçilir; gerçek bir markayla çakışmadığı aranır. `DESIGN.md`, ana sayfa, uçuş panosu, "Biletlerim".
+  - `DESIGN.md`, ana sayfa, uçuş panosu, "Biletlerim".
+  - İsimler: **Yelkovan Hava Yolları**, uçuş kodu öneki `YLK`, merkez **Akkıyı Havalimanı** (2026-12-30 web aramasında çakışma bulunmadı; marka siciline bakılmadı).
   - Kanıt: masaüstü ve mobil ekran görüntüsü, klavye ile gezinme, konsolda hata yok.
 - [ ] **11.** `feat(chat): add chat widget`
   - Akan cevap, durum satırları, uçuş ve bilet kartları, onay kartı, hata, kota ve durdurma halleri. Onaydan sonra "Biletlerim" yenilenir.
