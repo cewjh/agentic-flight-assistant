@@ -93,11 +93,11 @@ export class Visitor {
 
   /** Answers the open card. Without a card the scenario goes on and its checks fail. */
   async answer(approved: boolean): Promise<Turn> {
-    const label = approved ? "[onayla]" : "[vazgeç]";
+    const label = approved ? "[approve]" : "[decline]";
     const parts = await this.lastParts();
     const open = parts.findLastIndex((part) => part.state === "approval-requested");
     if (open < 0) {
-      const turn = { user: label, text: "(açık kart yok)", tools: [] };
+      const turn = { user: label, text: "(no open card)", tools: [] };
       this.turns.push(turn);
       return turn;
     }

@@ -84,7 +84,7 @@ describe("a turn", () => {
 
   test("limits the answer and can be stopped", async () => {
     const { text } = await ask("alice", "ayarlar");
-    expect(text).toBe("sınır=8192 durdurma=true");
+    expect(text).toBe("limit=8192 hasAbort=true");
   });
 
   test("reports a used-up model quota as a code", async () => {

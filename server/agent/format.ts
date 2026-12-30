@@ -5,9 +5,9 @@ import type { FlightView } from "../domain/flights.ts";
 import { istanbulDate } from "../domain/time.ts";
 
 /** 140000 → "1.400 TL", 140050 → "1.400,50 TL". */
-export function formatMoney(kurus: number): string {
-  const digits = kurus % 100 === 0 ? 0 : 2;
-  const amount = (kurus / 100).toLocaleString("tr-TR", {
+export function formatMoney(amountMinor: number): string {
+  const digits = amountMinor % 100 === 0 ? 0 : 2;
+  const amount = (amountMinor / 100).toLocaleString("tr-TR", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });

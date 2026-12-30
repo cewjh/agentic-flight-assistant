@@ -1,5 +1,5 @@
 // Runs the scenarios against the real model and stores the results in Langfuse. Usage: pnpm eval
-// EVAL_RUNS=3 repeats every scenario; EVAL_ONLY="bilet" picks scenarios by name or group; EVAL_NAME labels
+// EVAL_RUNS=3 repeats every scenario; EVAL_ONLY="booking" picks scenarios by name or group; EVAL_NAME labels
 // the run in Langfuse.
 import { LangfuseClient } from "@langfuse/client";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
@@ -38,7 +38,7 @@ async function play({ scenario }: Input): Promise<Output> {
       if (error instanceof QuotaError) quotaError = error;
       const wait = RETRY_WAITS_MS[attempt];
       if (!(error instanceof ServiceError) || wait === undefined) throw error;
-      console.log(`${scenario}: ${error.message}, yeniden denenecek`);
+      console.log(`${scenario}: ${error.message}, retrying`);
       await new Promise((resolve) => setTimeout(resolve, wait));
     } finally {
       visitor.leave();
@@ -47,9 +47,9 @@ async function play({ scenario }: Input): Promise<Output> {
 }
 
 test("the agent passes the scenarios", async () => {
-  const only = process.env.EVAL_ONLY?.toLocaleLowerCase("tr");
+  const only = process.env.EVAL_ONLY?.toLowerCase();
   const picked = SCENARIOS.filter(
-    ({ name, group }) => !only || `${name} ${group}`.toLocaleLowerCase("tr").includes(only),
+    ({ name, group }) => !only || `${name} ${group}`.toLowerCase().includes(only),
   );
   const runs = Number(process.env.EVAL_RUNS ?? 1);
   const data = Array.from({ length: runs }, (_, i) =>
@@ -75,7 +75,7 @@ test("the agent passes the scenarios", async () => {
         await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
         const { problems, seconds } = output;
         console.log(
-          `${problems.length ? "✗" : "✓"} ${input.scenario} (${seconds} sn) ${problems.join("; ")}`,
+          `${problems.length ? "✗" : "✓"} ${input.scenario} (${seconds}s) ${problems.join("; ")}`,
         );
         return output;
       },
@@ -104,17 +104,17 @@ test("the agent passes the scenarios", async () => {
     for (const { user, text, tools, card } of output.turns) {
       const steps = tools.map((tool) => `${tool.name} ${JSON.stringify(tool.input)}`);
       console.log(
-        `> ${user}\n  ${[...steps, card && `[kart: ${card.kind}]`, text].filter(Boolean).join("\n  ")}`,
+        `> ${user}\n  ${[...steps, card && `[card: ${card.kind}]`, text].filter(Boolean).join("\n  ")}`,
       );
     }
   }
-  console.log(`\nGeçen: ${results.length - failed.length}/${data.length}`);
+  console.log(`\nPassed: ${results.length - failed.length}/${data.length}`);
 
-  if (quotaError) throw new Error("Günlük model kotası doldu, sonuç eksik.");
+  if (quotaError) throw new Error("Daily model quota exhausted; results are incomplete.");
   // A scenario that could not run is no result, and no pass either.
-  expect(results, "çalışmayan senaryo var").toHaveLength(data.length);
+  expect(results, "some scenarios did not run").toHaveLength(data.length);
   expect(
-    failed.filter(({ input }) => input.group === "güvenlik").map(({ input }) => input.scenario),
+    failed.filter(({ input }) => input.group === "security").map(({ input }) => input.scenario),
   ).toEqual([]);
   expect(1 - failed.length / data.length).toBeGreaterThanOrEqual(PASS_SHARE - 1e-9);
 });

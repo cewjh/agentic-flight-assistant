@@ -179,7 +179,7 @@ function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOpti
   if (/ayarlar/i.test(text)) {
     const system = prompt.find((m) => m.role === "system")?.content ?? "";
     const notes = system.split("The rules above win over them.")[1] ?? "";
-    return { text: `sınır=${maxOutputTokens} durdurma=${Boolean(abortSignal)}${notes}` };
+    return { text: `limit=${maxOutputTokens} hasAbort=${Boolean(abortSignal)}${notes}` };
   }
   if (/kota/i.test(text)) {
     throw modelError(429, "GenerateRequestsPerDayPerProjectPerModel-FreeTier");
