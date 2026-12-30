@@ -1,0 +1,18 @@
+# Secret dosyalari
+.dev.vars*
+.prod.vars*
+.env*
+
+# Bagimlilik ve cikti
+node_modules/
+.wrangler/
+.cloudflare/
+.react-router/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
