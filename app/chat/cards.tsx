@@ -1,19 +1,9 @@
 import type { ReactNode } from "react";
-import { istanbulInstant } from "../../server/domain/time.ts";
 import { FlightStatus } from "../components/status.tsx";
-import { formatDay } from "../lib/format.ts";
 import { cardClass } from "./approval.tsx";
+import { ComparisonView } from "./comparison.tsx";
+import { dayOf, PriceButton, place, timeOf } from "./flight-parts.tsx";
 import type { BookingInfo, FlightInfo, FlightOffer, ToolPart } from "./types.ts";
-
-/** Tool results carry "2027-01-11 07:00". */
-const split = (moment: string) => moment.split(" ") as [string, string];
-const dayOf = (moment: string) => formatDay(istanbulInstant(split(moment)[0], "12:00"));
-const timeOf = (moment: string) => split(moment)[1];
-/** "Akkıyı (AKK)" → "Akkıyı" */
-const place = (name: string) => name.replace(/ \(.*/, "");
-
-const actionClass =
-  "rounded-kontrol border border-deniz px-3 py-1.5 text-sm font-semibold text-deniz hover:bg-kopuk disabled:opacity-50";
 
 function Times({ flight }: { flight: FlightInfo }) {
   return (
@@ -37,32 +27,14 @@ function Route({ flight }: { flight: FlightInfo }) {
 }
 
 function Offer({ flight, onPick }: { flight: FlightOffer; onPick?: (text: string) => void }) {
-  const pick = (fare: string) =>
-    onPick?.(
-      `${dayOf(flight.departure)} ${timeOf(flight.departure)} ${place(flight.from)} – ${place(flight.to)} uçuşuna (${flight.flightNumber}) ${fare} bilet almak istiyorum.`,
-    );
   return (
     <li className={cardClass}>
       <Times flight={flight} />
       <Route flight={flight} />
       {flight.seatsLeft < 10 && <p className="text-sm text-uyari">Son {flight.seatsLeft} koltuk</p>}
       <div className="rakam mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={!onPick}
-          onClick={() => pick("Basic")}
-          className={actionClass}
-        >
-          Basic {flight.basicPrice}
-        </button>
-        <button
-          type="button"
-          disabled={!onPick}
-          onClick={() => pick("Flex")}
-          className={actionClass}
-        >
-          Flex {flight.flexPrice}
-        </button>
+        <PriceButton flight={flight} fare="Basic" onPick={onPick} />
+        <PriceButton flight={flight} fare="Flex" onPick={onPick} />
       </div>
     </li>
   );
@@ -96,10 +68,12 @@ export function DataCards({
   onPick?: (text: string) => void;
 }): ReactNode {
   if (part.state !== "output-available" || !part.output.ok) return null;
-  if (part.type === "tool-search_flights") {
+  const { data } = part.output;
+  if ("spec" in data && data.spec) return <ComparisonView data={data} onPick={onPick} />;
+  if ("flights" in data) {
     return (
       <ul className="space-y-2">
-        {part.output.data.flights.map((flight) => (
+        {data.flights.map((flight) => (
           <Offer key={flight.flightId} flight={flight} onPick={onPick} />
         ))}
       </ul>

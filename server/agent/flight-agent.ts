@@ -19,6 +19,7 @@ import { getModel, MODEL_OPTIONS } from "./model.ts";
 import { systemPrompt } from "./prompt.ts";
 import { knowledgeTools } from "./tools/knowledge.ts";
 import { readTools } from "./tools/read.ts";
+import { showTools } from "./tools/show.ts";
 import { writeTools } from "./tools/write.ts";
 
 /** Development has its own copy, so a changed document can be tried out first. */
@@ -105,6 +106,7 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
         ...knowledgeTools(context, (query) =>
           searchKnowledge(this.env.AI_SEARCH, KB_INSTANCE, query),
         ),
+        ...showTools(context),
         ...write.tools,
       },
       toolApproval: write.toolApproval,

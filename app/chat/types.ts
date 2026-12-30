@@ -1,11 +1,13 @@
 import type { InferUITools, ToolUIPart, UIMessage } from "ai";
 import type { knowledgeTools } from "../../server/agent/tools/knowledge.ts";
 import type { readTools } from "../../server/agent/tools/read.ts";
+import type { showTools } from "../../server/agent/tools/show.ts";
 import type { writeTools } from "../../server/agent/tools/write.ts";
 
 type Tools = InferUITools<
   ReturnType<typeof readTools> &
     ReturnType<typeof knowledgeTools> &
+    ReturnType<typeof showTools> &
     ReturnType<typeof writeTools>["tools"]
 >;
 
@@ -21,6 +23,7 @@ type Output<T extends ToolPart["type"]> = Extract<
   { ok: true }
 >["data"];
 export type FlightOffer = Output<"tool-search_flights">["flights"][number];
+export type Comparison = Output<"tool-show_comparison">;
 export type FlightInfo = Output<"tool-get_flight_status">["flight"];
 export type BookingInfo = Output<"tool-list_my_bookings">["bookings"][number];
 

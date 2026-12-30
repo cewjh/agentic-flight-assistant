@@ -27,6 +27,11 @@ const LABELS: Record<ToolPart["type"], Label> = {
       data.passages.length ? "Kurallara ve bilgilere bakıldı" : "Bu konuda bilgi bulunamadı",
     failed: "Bilgilere ulaşılamadı",
   },
+  "tool-show_comparison": {
+    running: "Karşılaştırma hazırlanıyor…",
+    done: () => "Karşılaştırma hazır",
+    failed: "Karşılaştırma hazırlanamadı",
+  },
   "tool-book_flight": {
     running: "Bilet alınıyor…",
     done: () => "Bilet alındı",

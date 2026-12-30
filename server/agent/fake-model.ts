@@ -90,6 +90,31 @@ const SCRIPTS: Script[] = [
     },
   },
   {
+    when: /karşılaştır/i,
+    next: (results, text) => {
+      if (results.length === 0) return search(text);
+      if (results.length === 1) {
+        const found = outputOf(results, "search_flights")?.flights as
+          | { flightId: string }[]
+          | undefined;
+        const flightIds = (found ?? []).slice(0, 3).map((flight) => flight.flightId);
+        // "bozuk" sends a layout that points to a missing element.
+        const children = /bozuk/i.test(text) ? ["missing"] : ["best", "table"];
+        const elements = [
+          { id: "page", type: "Stack", children },
+          { id: "best", type: "Highlight", props: { by: "cheapestBasic" } },
+          {
+            id: "table",
+            type: "Table",
+            props: { rows: ["departure", "basicPrice", "flexPrice"], price: "1 TL" },
+          },
+        ];
+        return { tool: "show_comparison", input: { flightIds, root: "page", elements } };
+      }
+      return { text: "Farkları yan yana koydum." };
+    },
+  },
+  {
     when: /bagaj/i,
     next: (results) => {
       if (results.length === 0) return { tool: "search_knowledge", input: { query: "bagaj" } };

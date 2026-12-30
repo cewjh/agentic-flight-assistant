@@ -251,8 +251,10 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
   - Akan cevap, durum satırları, uçuş ve bilet kartları, onay kartı, hata, kota ve durdurma halleri. Onaydan sonra "Biletlerim" yenilenir.
   - Kanıt: tarayıcıda ana demo senaryosu sahte modelle baştan sona çalışır.
   - Sonuç (2026-12-31): 1280 ve 375 px'te gerçek Gemini ile denendi: rötar sorusu, iptal (onay ve vazgeçme), uçuş arama, durdurma, Esc ile kapatma ve odağın geri dönmesi. Sahte modelle tam senaryo 15. commit'in E2E testlerinde.
-- [ ] **12.** `feat(genui): add flight comparison view`
+- [x] **12.** `feat(genui): add flight comparison view`
   - Kanıt: geçersiz spec düz listeye düşer; spec'e yazılan sahte fiyat ekrana çıkmaz.
+  - Sonuç (2026-12-31): ikisi de testli; döngü içeren spec de reddediliyor (json-render bunu kontrol etmiyor). Bileşenler metin veya sayı almaz, "en ucuz" gibi kazananları kod bulur. Gerçek Gemini tarih sorusunda tablo + vurgu, "Basic mi Flex mi" sorusunda kural tablosu kurdu.
+  - Bu sırada bulunan hata: model aralık sonunda "5 Ocak"ı geçen yıl sandı. Prompt kuralı eklendi; `search_flights` satış aralığı dışındaki tarihe boş liste yerine hata döner.
 - [ ] **13.** `feat(admin): add admin panel`
   - Doküman yükleme, listeleme, silme; model, ek prompt ve limit ayarı; konuşmalar ve tool kayıtları (salt okunur).
   - Kanıt: girişsiz istek 401 alır; yüklenen doküman aramada bulunur, silinen bulunmaz.

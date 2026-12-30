@@ -38,8 +38,9 @@ type Handlers = {
 
 function AssistantMessage({ message, onAnswer, onPick }: { message: ChatMessage } & Handlers) {
   const tools = message.parts.filter(isToolPart);
-  // Only the last lookup is worth cards; the ones before it were steps on the way.
-  const last = tools.at(-1);
+  // Only the last lookup is worth cards; the ones before it were steps on the way. Documents have
+  // no card, so reading one does not take the place of the flights.
+  const last = tools.findLast((part) => part.type !== "tool-search_knowledge");
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => {

@@ -54,6 +54,25 @@ describe("a turn", () => {
     expect(await events()).toMatchObject([{ ok: false, code: "INTERNAL_ERROR" }]);
   });
 
+  test("composes a comparison, or falls back to the flights alone", async () => {
+    const tomorrow = istanbulDate(Date.now() + 86_400_000);
+    const shown = async (text: string) => {
+      const { tools } = await ask("alice", `${text} ${tomorrow}`);
+      return tools.at(-1) as unknown as {
+        type: string;
+        output: { data: { flights: object[]; spec: { elements: object } | null } };
+      };
+    };
+    const good = await shown("karşılaştır");
+    expect(good.type).toBe("tool-show_comparison");
+    expect(good.output.data.flights.length).toBeGreaterThan(1);
+    expect(Object.keys(good.output.data.spec?.elements ?? {})).toEqual(["page", "best", "table"]);
+
+    const broken = await shown("bozuk karşılaştır");
+    expect(broken.output.data.spec).toBeNull();
+    expect(broken.output.data.flights.length).toBeGreaterThan(1);
+  });
+
   test("goes on when the knowledge base cannot be reached", async () => {
     // Tests have no connection to AI Search.
     const { tools, text } = await ask("alice", "bagaj hakkım ne kadar?");
