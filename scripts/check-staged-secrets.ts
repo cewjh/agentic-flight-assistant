@@ -23,7 +23,7 @@ export function parseSecretValues(fileContent: string): string[] {
       line
         .slice(line.indexOf("=") + 1)
         .trim()
-        .replace(/^(["'])(.*)\1$/, "$2"),
+        .replace(/^(?:(["'])(.*?)\1|(.*?))(?:\s+#.*)?$/, "$2$3"),
     )
     .filter((value) => value.length >= 8 && !PUBLIC_VALUE.test(value));
 }

@@ -27,6 +27,15 @@ test("catches a value from the local secret files, whatever its format", () => {
   expect(findLeaks(file("nothing here"), secrets)).toEqual([]);
 });
 
+test.each([
+  ["A=value-123 # note", "value-123"],
+  ['A="value-123" # note', "value-123"],
+  ["A='value#123'", "value#123"],
+  ["A=value#123", "value#123"],
+])("reads the value of %s", (line, value) => {
+  expect(parseSecretValues(line)).toEqual([value]);
+});
+
 test("ignores public values that live in the secret files", () => {
   expect(parseSecretValues("URL=https://example.com\nTURNSTILE_SECRET_KEY=1x0000000AA")).toEqual(
     [],
