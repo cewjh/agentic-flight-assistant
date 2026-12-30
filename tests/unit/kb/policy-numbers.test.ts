@@ -73,6 +73,17 @@ test.each(Object.entries(RULE_DOCUMENTS))("%s states the numbers in the code", (
   expect(rest.split("\n").filter((line) => /\d/.test(line))).toEqual([]);
 });
 
+test("the rules name the right fare", () => {
+  expect(read("iptal-ve-iade.md")).toContain(
+    `Basic bilet iptal edilirse ödenen bilet ücretinden ${percent} yapılır`,
+  );
+  expect(read("iptal-ve-iade.md")).toContain("Flex bilet iptal edilirse kesinti yapılmaz");
+  expect(read("tarih-degisikligi.md")).toContain(
+    `Basic bilette tarih değişikliği için ${changeFee}`,
+  );
+  expect(read("tarih-degisikligi.md")).toContain("Flex bilette tarih değişikliği ücretsizdir");
+});
+
 /** The phrase, unless it is the tail of a longer number such as "1180 dakika". */
 function boundary(phrase: string) {
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -108,14 +108,15 @@ for (const doc of changed) uploaded.push((await upload(name, doc)).id);
 
 const wanted = new Set(documents.map((doc) => doc.key));
 const stale = before.filter((item) => item.key.startsWith(REPO_PREFIX) && !wanted.has(item.key));
-for (const item of stale) await api(`/${name}/items/${item.id}`, { method: "DELETE" });
 
 const indexed = await waitForIndexing(name, uploaded);
-console.log(
-  `${name} (${state}): ${changed.length} uploaded, ${stale.length} removed, ${documents.length - changed.length} unchanged.`,
-);
 const failed = indexed.filter((item) => item.status !== "completed");
 if (failed.length > 0) {
   console.error(`Not indexed: ${failed.map((item) => `${item.key} (${item.status})`).join(", ")}`);
   process.exit(1);
 }
+// Only now: a renamed document must not be missing until its new version can be found.
+for (const item of stale) await api(`/${name}/items/${item.id}`, { method: "DELETE" });
+console.log(
+  `${name} (${state}): ${changed.length} uploaded, ${stale.length} removed, ${documents.length - changed.length} unchanged.`,
+);
