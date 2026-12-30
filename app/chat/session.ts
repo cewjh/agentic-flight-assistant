@@ -20,28 +20,36 @@ declare global {
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+let script: Promise<void> | undefined;
+
 async function loadTurnstile(): Promise<Turnstile> {
-  if (!window.turnstile) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = SCRIPT;
-      script.onload = () => resolve();
-      script.onerror = () => {
-        script.remove();
-        reject(new Error("Turnstile did not load."));
-      };
-      document.head.appendChild(script);
-    });
-  }
+  script ??= new Promise((resolve, reject) => {
+    const element = document.createElement("script");
+    element.src = SCRIPT;
+    element.onload = () => resolve();
+    element.onerror = () => {
+      element.remove();
+      script = undefined;
+      reject(new Error("Turnstile did not load."));
+    };
+    document.head.appendChild(element);
+  });
+  await script;
   if (!window.turnstile) throw new Error("Turnstile is missing.");
   return window.turnstile;
 }
 
-async function solve(container: HTMLElement, sitekey: string): Promise<string> {
+async function solve(
+  container: HTMLElement,
+  sitekey: string,
+  signal: AbortSignal,
+): Promise<string> {
   const turnstile = await loadTurnstile();
+  signal.throwIfAborted();
   let id: string | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
       id = turnstile.render(container, {
         sitekey,
         language: "tr",
@@ -56,14 +64,20 @@ async function solve(container: HTMLElement, sitekey: string): Promise<string> {
   }
 }
 
-/** Resolves once the browser has a session cookie. `isNew` tells whether it was created now. */
-export async function ensureSession(container: HTMLElement): Promise<{ isNew: boolean }> {
-  const state = await fetch("/api/session");
+/**
+ * Resolves once the browser has a session cookie. `isNew` tells whether it was created now. Abort
+ * it when the panel closes, or the next one would find its container taken.
+ */
+export async function ensureSession(
+  container: HTMLElement,
+  signal: AbortSignal,
+): Promise<{ isNew: boolean }> {
+  const state = await fetch("/api/session", { signal });
   if (!state.ok) throw new Error(`Session check failed: ${state.status}`);
   const { data } = (await state.json()) as { data: { active: boolean; siteKey: string } };
   if (data.active) return { isNew: false };
 
-  const turnstileToken = await solve(container, data.siteKey);
+  const turnstileToken = await solve(container, data.siteKey, signal);
   const created = await fetch("/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

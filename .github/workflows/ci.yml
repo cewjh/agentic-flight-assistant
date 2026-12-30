@@ -27,3 +27,5 @@ jobs:
       - run: pnpm verify
       # The scripted model is for tests and `vite --mode fake` only.
       - run: test -d .cloudflare/output && ! grep -rl MockLanguageModel --include=*.js .cloudflare/output
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:e2e

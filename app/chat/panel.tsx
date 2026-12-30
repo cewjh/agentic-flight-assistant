@@ -27,19 +27,17 @@ export default function ChatPanel({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` repeats the check
   useEffect(() => {
-    let current = true;
     if (!check.current) return;
-    ensureSession(check.current)
+    const abort = new AbortController();
+    ensureSession(check.current, abort.signal)
       .then(({ isNew }) => {
-        if (!current) return;
+        if (abort.signal.aborted) return;
         setSession("ready");
         // A new session comes with sample tickets.
         if (isNew) revalidate();
       })
-      .catch(() => current && setSession("failed"));
-    return () => {
-      current = false;
-    };
+      .catch(() => abort.signal.aborted || setSession("failed"));
+    return () => abort.abort();
   }, [attempt]);
 
   return (
