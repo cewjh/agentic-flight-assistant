@@ -41,7 +41,7 @@ const ROW: Record<Row, [string, (flight: FlightOffer, onPick: Data["onPick"]) =>
   seatsLeft: ["Boş koltuk", (flight) => flight.seatsLeft],
 };
 
-const cell = "border-cizgi border-t py-2 pr-2 text-left align-middle font-normal";
+const cell = "border-line border-t py-2 pr-2 text-left align-middle font-normal";
 
 const { registry } = defineRegistry(comparisonCatalog, {
   components: {
@@ -56,7 +56,7 @@ const { registry } = defineRegistry(comparisonCatalog, {
       ];
       return (
         <p>
-          <span className="block text-sm text-gri">{WINNER[props.by]}</span>
+          <span className="block text-sm text-muted">{WINNER[props.by]}</span>
           <strong>
             {dayOf(flight.departure)}, {departure(flight)}
           </strong>{" "}
@@ -69,7 +69,7 @@ const { registry } = defineRegistry(comparisonCatalog, {
       const { flights, onPick } = useData();
       return (
         <div className="overflow-x-auto">
-          <table className="rakam w-full text-sm">
+          <table className="tabular w-full text-sm">
             <thead>
               <tr>
                 <td />
@@ -83,7 +83,7 @@ const { registry } = defineRegistry(comparisonCatalog, {
             <tbody>
               {props.rows.map((row) => (
                 <tr key={row}>
-                  <th className={`${cell} text-gri`}>{ROW[row][0]}</th>
+                  <th className={`${cell} text-muted`}>{ROW[row][0]}</th>
                   {flights.map((flight) => (
                     <td key={flight.flightId} className={cell}>
                       {ROW[row][1](flight, onPick)}
@@ -111,7 +111,7 @@ const { registry } = defineRegistry(comparisonCatalog, {
           </caption>
           <tbody>
             <tr>
-              <th className={`${cell} text-gri`}>Fiyat</th>
+              <th className={`${cell} text-muted`}>Fiyat</th>
               <td className={cell}>
                 <PriceButton flight={flight} fare="Basic" onPick={onPick} />
               </td>
@@ -121,7 +121,7 @@ const { registry } = defineRegistry(comparisonCatalog, {
             </tr>
             {rows.map(([name, basic, flex]) => (
               <tr key={name}>
-                <th className={`${cell} text-gri`}>{name}</th>
+                <th className={`${cell} text-muted`}>{name}</th>
                 <td className={cell}>{basic}</td>
                 <td className={cell}>{flex}</td>
               </tr>

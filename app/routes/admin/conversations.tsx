@@ -36,15 +36,17 @@ export default function Conversations({ loaderData }: Route.ComponentProps) {
             <tr key={row.id}>
               <td>
                 <Link
-                  to={`/admin/konusma/${row.id}`}
-                  className="font-semibold text-deniz underline underline-offset-4"
+                  to={`/admin/conversations/${row.id}`}
+                  className="font-semibold text-ocean underline underline-offset-4"
                 >
                   {formatMoment(row.lastSeenAt)}
                 </Link>
               </td>
               <td>{formatMoment(row.startedAt)}</td>
               <td>{row.toolCalls}</td>
-              <td className={row.failures > 0 ? "font-semibold text-hata" : ""}>{row.failures}</td>
+              <td className={row.failures > 0 ? "font-semibold text-danger" : ""}>
+                {row.failures}
+              </td>
             </tr>
           ))}
         </Table>

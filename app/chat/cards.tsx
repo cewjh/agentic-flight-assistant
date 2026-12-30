@@ -7,12 +7,12 @@ import type { BookingInfo, FlightInfo, FlightOffer, ToolPart } from "./types.ts"
 
 function Times({ flight }: { flight: FlightInfo }) {
   return (
-    <p className="genis rakam text-lg font-bold text-derin">
+    <p className="wide tabular text-lg font-bold text-deep">
       {flight.newDeparture && (
-        <s className="mr-2 text-sm font-normal text-gri">{timeOf(flight.departure)}</s>
+        <s className="mr-2 text-sm font-normal text-muted">{timeOf(flight.departure)}</s>
       )}
       {timeOf(flight.newDeparture ?? flight.departure)}
-      <span className="mx-2 text-sm font-normal text-gri">varış</span>
+      <span className="mx-2 text-sm font-normal text-muted">varış</span>
       {timeOf(flight.newArrival ?? flight.arrival)}
     </p>
   );
@@ -31,8 +31,10 @@ function Offer({ flight, onPick }: { flight: FlightOffer; onPick?: (text: string
     <li className={cardClass}>
       <Times flight={flight} />
       <Route flight={flight} />
-      {flight.seatsLeft < 10 && <p className="text-sm text-uyari">Son {flight.seatsLeft} koltuk</p>}
-      <div className="rakam mt-3 flex flex-wrap gap-2">
+      {flight.seatsLeft < 10 && (
+        <p className="text-sm text-warning">Son {flight.seatsLeft} koltuk</p>
+      )}
+      <div className="tabular mt-3 flex flex-wrap gap-2">
         <PriceButton flight={flight} fare="Basic" onPick={onPick} />
         <PriceButton flight={flight} fare="Flex" onPick={onPick} />
       </div>
@@ -45,12 +47,12 @@ function Booking({ booking }: { booking: BookingInfo }) {
     <li className={cardClass}>
       <div className="flex items-baseline justify-between gap-3">
         <Times flight={booking.flight} />
-        <span className="genis font-bold">{booking.bookingCode}</span>
+        <span className="wide font-bold">{booking.bookingCode}</span>
       </div>
       <Route flight={booking.flight} />
       <p className="mt-2 text-sm">
         {booking.bookingStatus === "cancelled" ? (
-          <span className="font-semibold text-hata">Bilet iptal edildi</span>
+          <span className="font-semibold text-danger">Bilet iptal edildi</span>
         ) : (
           <FlightStatus status={booking.flight.status} />
         )}

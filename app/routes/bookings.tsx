@@ -34,7 +34,7 @@ function Ticket({ booking }: { booking: BookingView }) {
   const delayed = flight.delayMin > 0 && flight.status !== "cancelled";
   const active = booking.status === "active" && !["departed", "landed"].includes(flight.status);
   return (
-    <li className="grid overflow-hidden rounded-kart border border-cizgi sm:grid-cols-[1fr_15rem]">
+    <li className="grid overflow-hidden rounded-card border border-line sm:grid-cols-[1fr_15rem]">
       <div className="p-5 sm:p-6">
         <h3 className="text-xl">
           {cityOf(flight.origin)} – {cityOf(flight.destination)}
@@ -42,40 +42,40 @@ function Ticket({ booking }: { booking: BookingView }) {
         <p className="mt-1">
           {formatDay(flight.departsAt)}, {flight.flightNumber}
         </p>
-        <p className="genis rakam mt-5 text-xl font-bold text-derin sm:text-2xl">
+        <p className="wide tabular mt-5 text-xl font-bold text-deep sm:text-2xl">
           {delayed && (
-            <s className="mr-3 text-base font-normal text-gri sm:text-lg">
+            <s className="mr-3 text-base font-normal text-muted sm:text-lg">
               {formatClock(flight.departsAt)}
             </s>
           )}
           {formatClock(flight.estimatedDepartsAt)}
-          <span className="mx-3 text-base font-normal text-gri sm:text-lg">varış</span>
+          <span className="mx-3 text-base font-normal text-muted sm:text-lg">varış</span>
           {formatClock(flight.estimatedArrivesAt)}
         </p>
         <p className="mt-3">
           {booking.status === "cancelled" ? (
-            <span className="font-semibold text-hata">Bilet iptal edildi</span>
+            <span className="font-semibold text-danger">Bilet iptal edildi</span>
           ) : (
             <FlightStatus status={flight.status} />
           )}
           {delayed && booking.status !== "cancelled" && (
-            <span className="ml-2 text-uyari">{flight.delayMin} dakika</span>
+            <span className="ml-2 text-warning">{flight.delayMin} dakika</span>
           )}
         </p>
       </div>
-      <div className="flex flex-col gap-4 border-cizgi border-dashed bg-kopuk p-5 max-sm:border-t sm:border-l sm:p-6">
+      <div className="flex flex-col gap-4 border-line border-dashed bg-surface p-5 max-sm:border-t sm:border-l sm:p-6">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-gri">Kod</dt>
-          <dd className="genis font-bold">{code}</dd>
-          <dt className="text-gri">Yolcu</dt>
+          <dt className="text-muted">Kod</dt>
+          <dd className="wide font-bold">{code}</dd>
+          <dt className="text-muted">Yolcu</dt>
           <dd>{booking.passengerName}</dd>
-          <dt className="text-gri">Bilet</dt>
+          <dt className="text-muted">Bilet</dt>
           <dd>
             {booking.fareType === "flex" ? "Flex" : "Basic"}, {formatMoney(booking.pricePaid)}
           </dd>
         </dl>
         {active && (
-          <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-deniz [&_button]:underline [&_button]:underline-offset-4">
+          <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-ocean [&_button]:underline [&_button]:underline-offset-4">
             <button
               type="button"
               onClick={() => openChat(`${code} kodlu biletimin tarihini değiştirmek istiyorum.`)}
@@ -113,7 +113,7 @@ export default function Bookings({ loaderData }: Route.ComponentProps) {
           <button
             type="button"
             onClick={() => openChat()}
-            className="mt-6 rounded-kontrol bg-deniz px-5 py-3 font-bold text-white hover:bg-derin"
+            className="mt-6 rounded-control bg-ocean px-5 py-3 font-bold text-white hover:bg-deep"
           >
             Asistanı aç
           </button>

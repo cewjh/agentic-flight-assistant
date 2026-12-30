@@ -73,7 +73,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             aria-describedby="extra-help"
             className={`${inputClass} mt-1`}
           />
-          <p id="extra-help" className="text-sm text-gri">
+          <p id="extra-help" className="text-sm text-muted">
             Örneğin bir duyuru. Asistanın güvenlik ve onay kurallarını değiştirmez.
           </p>
         </div>
@@ -112,7 +112,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         <button type="submit" disabled={busy} className={buttonClass}>
           Ayarları kaydet
         </button>
-        <p role="status" className={`min-h-6 ${actionData?.ok ? "text-iyi" : "text-hata"}`}>
+        <p role="status" className={`min-h-6 ${actionData?.ok ? "text-success" : "text-danger"}`}>
           {actionData &&
             !busy &&
             (actionData.ok

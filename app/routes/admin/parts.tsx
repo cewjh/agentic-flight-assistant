@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 export const buttonClass =
-  "rounded-kontrol bg-deniz px-4 py-2.5 font-bold text-white hover:bg-derin disabled:bg-gri";
-export const inputClass = "w-full rounded-kontrol border border-gri bg-white px-3 py-2.5";
+  "rounded-control bg-ocean px-4 py-2.5 font-bold text-white hover:bg-deep disabled:bg-muted";
+export const inputClass = "w-full rounded-control border border-muted bg-white px-3 py-2.5";
 
 const moment = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
@@ -17,8 +17,8 @@ export const formatMoment = (instant: number) => moment.format(instant);
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
     <div className="mt-6 overflow-x-auto">
-      <table className="rakam w-full text-left [&_td]:border-cizgi [&_td]:border-t [&_td]:py-3 [&_td]:pr-6">
-        <thead className="text-sm text-gri">
+      <table className="tabular w-full text-left [&_td]:border-line [&_td]:border-t [&_td]:py-3 [&_td]:pr-6">
+        <thead className="text-sm text-muted">
           <tr>
             {head.map((label) => (
               <th key={label} className="pr-6 pb-2 font-normal">

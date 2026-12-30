@@ -38,7 +38,7 @@ test("asks about a delay, cancels after approval and sees it under bookings @pho
   await expect(log(page)).toHaveCount(0);
 
   // The conversation is still there after a reload, and the booking has changed.
-  await visit(page, "/biletlerim");
+  await visit(page, "/bookings");
   await expect(page.getByRole("main").getByText("Bilet iptal edildi")).toHaveCount(1);
   await page.getByRole("button", { name: "Asistanı aç" }).first().click();
   await expect(log(page)).toContainText("İşleminiz tamamlandı.");
@@ -51,7 +51,7 @@ test("changes nothing when the visitor declines", async ({ page }) => {
   await expect(log(page)).toContainText("Bilet iptal edilmedi");
   await expect(log(page)).toContainText("hiçbir şeyi değiştirmedim");
 
-  await visit(page, "/biletlerim");
+  await visit(page, "/bookings");
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(3);
   await expect(page.getByRole("main").getByText("Bilet iptal edildi")).toHaveCount(0);
 });
@@ -63,7 +63,7 @@ test("buys a ticket", async ({ page }) => {
   await page.getByRole("button", { name: "Onayla ve bileti al" }).click();
   await expect(log(page)).toContainText("Bilet alındı");
 
-  await visit(page, "/biletlerim");
+  await visit(page, "/bookings");
   await expect(page.getByRole("main").getByText("Test Yolcu")).toBeVisible();
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
 });
@@ -72,13 +72,13 @@ test("another visitor does not see the bookings or the conversation", async ({ p
   await openChat(page);
   await send(page, "Biletlerimi göster");
   await expect(log(page)).toContainText("Biletlerinize bakıldı");
-  await visit(page, "/biletlerim");
+  await visit(page, "/bookings");
   const code = await page.locator("dd").first().innerText();
 
   const other = await (await browser.newContext()).newPage();
   await openChat(other);
   await expect(log(other)).toContainText("Merhaba.");
-  await visit(other, "/biletlerim");
+  await visit(other, "/bookings");
   await expect(other.getByRole("heading", { level: 3 })).toHaveCount(3);
   await expect(other.getByRole("main")).not.toContainText(code);
 });
@@ -150,7 +150,7 @@ test("an outage neither repeats a page request nor loses what the visitor wrote"
     socket.connectToServer();
     sockets.push(socket);
   });
-  await visit(page, "/biletlerim");
+  await visit(page, "/bookings");
   // A new visitor gets the sample tickets with the first chat.
   await page.getByRole("button", { name: "Asistanı aç" }).first().click();
   await page.getByRole("button", { name: "İptal et" }).first().click();

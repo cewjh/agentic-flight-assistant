@@ -42,7 +42,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <p className="mt-3">
         {notFound ? "Aradığınız sayfa yok veya taşınmış." : "Lütfen sayfayı yenileyin."}
       </p>
-      <a href="/" className="mt-6 inline-block font-semibold text-deniz underline">
+      <a href="/" className="mt-6 inline-block font-semibold text-ocean underline">
         Ana sayfaya dön
       </a>
     </main>

@@ -40,7 +40,7 @@ export function PriceButton({
           `${dayOf(flight.departure)} ${timeOf(flight.departure)} ${place(flight.from)} – ${place(flight.to)} uçuşuna (${flight.flightNumber}) ${fare} bilet almak istiyorum.`,
         )
       }
-      className={`whitespace-nowrap rounded-kontrol border border-deniz ${short ? "px-2" : "px-3"} py-1.5 text-sm font-semibold text-deniz hover:bg-kopuk disabled:opacity-50`}
+      className={`whitespace-nowrap rounded-control border border-ocean ${short ? "px-2" : "px-3"} py-1.5 text-sm font-semibold text-ocean hover:bg-surface disabled:opacity-50`}
     >
       {short ? price : `${fare} ${price}`}
     </button>

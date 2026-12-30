@@ -53,7 +53,7 @@ const STATES: Record<string, string> = {
 export default function Conversation({ loaderData }: Route.ComponentProps) {
   return (
     <>
-      <Link to="/admin" className="font-semibold text-deniz underline underline-offset-4">
+      <Link to="/admin" className="font-semibold text-ocean underline underline-offset-4">
         Tüm konuşmalar
       </Link>
       <h1 className="mt-4 text-2xl">Konuşma</h1>
@@ -66,25 +66,25 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
               <div
                 className={
                   entry.role === "user"
-                    ? "ml-auto w-fit max-w-[85%] rounded-kart bg-kopuk px-4 py-3"
+                    ? "ml-auto w-fit max-w-[85%] rounded-card bg-surface px-4 py-3"
                     : ""
                 }
               >
-                <p className="text-sm text-gri">
+                <p className="text-sm text-muted">
                   {entry.role === "user" ? "Ziyaretçi" : "Asistan"}
                 </p>
                 <RichText text={entry.text} />
               </div>
             ) : (
-              <details className="border-cizgi border-l-3 pl-4">
+              <details className="border-line border-l-3 pl-4">
                 <summary className="cursor-pointer">
                   <strong>{entry.name}</strong>
                   {STATES[entry.state] && (
-                    <span className="ml-2 text-gri">{STATES[entry.state]}</span>
+                    <span className="ml-2 text-muted">{STATES[entry.state]}</span>
                   )}
                 </summary>
                 {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling area needs the keyboard */}
-                <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto bg-kopuk p-3 text-sm">
+                <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto bg-surface p-3 text-sm">
                   {entry.input}
                   {entry.output && `\n\n${entry.output}`}
                 </pre>

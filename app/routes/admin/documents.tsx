@@ -52,9 +52,9 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 const STATUS = {
-  ready: ["Aramada", "text-iyi"],
-  indexing: ["İşleniyor", "text-uyari"],
-  failed: ["İşlenemedi", "text-hata"],
+  ready: ["Aramada", "text-success"],
+  indexing: ["İşleniyor", "text-warning"],
+  failed: ["İşlenemedi", "text-danger"],
 } as const;
 
 export default function Documents({ loaderData, actionData }: Route.ComponentProps) {
@@ -101,18 +101,21 @@ export default function Documents({ loaderData, actionData }: Route.ComponentPro
             type="file"
             accept={accepted.join(",")}
             required
-            className="mt-1 max-w-full file:mr-4 file:rounded-kontrol file:border file:border-deniz file:bg-white file:px-4 file:py-2 file:font-semibold file:text-deniz"
+            className="mt-1 max-w-full file:mr-4 file:rounded-control file:border file:border-ocean file:bg-white file:px-4 file:py-2 file:font-semibold file:text-ocean"
           />
         </div>
         <button type="submit" disabled={busy} className={buttonClass}>
           Yükle
         </button>
       </Form>
-      <p role="status" className={`mt-3 min-h-6 ${actionData?.ok ? "text-iyi" : "text-hata"}`}>
+      <p
+        role="status"
+        className={`mt-3 min-h-6 ${actionData?.ok ? "text-success" : "text-danger"}`}
+      >
         {actionData?.message}
       </p>
       {documents === null ? (
-        <p className="mt-4 text-hata">Bilgi tabanına ulaşılamadı. Sayfayı yenileyin.</p>
+        <p className="mt-4 text-danger">Bilgi tabanına ulaşılamadı. Sayfayı yenileyin.</p>
       ) : (
         <Table head={["Başlık", "Dosya", "Durum", ""]}>
           {documents.map((document) => (
@@ -122,7 +125,7 @@ export default function Documents({ loaderData, actionData }: Route.ComponentPro
               <td className={STATUS[document.status][1]}>{STATUS[document.status][0]}</td>
               <td>
                 {document.fromRepo ? (
-                  <span className="text-sm whitespace-nowrap text-gri">Depodan gelir</span>
+                  <span className="text-sm whitespace-nowrap text-muted">Depodan gelir</span>
                 ) : (
                   <Form
                     method="post"
@@ -137,7 +140,7 @@ export default function Documents({ loaderData, actionData }: Route.ComponentPro
                       name="delete"
                       value={document.id}
                       disabled={busy}
-                      className="font-semibold text-hata underline underline-offset-4"
+                      className="font-semibold text-danger underline underline-offset-4"
                     >
                       Sil
                     </button>

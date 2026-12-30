@@ -42,7 +42,7 @@ export default function Tools({ loaderData: { summary, events } }: Route.Compone
               <tr key={i}>
                 <td>{formatMoment(event.createdAt)}</td>
                 <td>{event.tool}</td>
-                <td className={event.ok ? "text-iyi" : "text-hata"}>
+                <td className={event.ok ? "text-success" : "text-danger"}>
                   {event.ok ? "Başarılı" : event.code}
                 </td>
                 <td>{event.durationMs} ms</td>

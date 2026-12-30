@@ -4,16 +4,16 @@
 @theme {
   --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
 
-  --color-derin: #083d4a;
-  --color-deniz: #0f6b7a;
-  --color-kopuk: #edf4f4;
-  --color-fener: #ffc83d;
-  --color-murekkep: #10262c;
-  --color-gri: #4f666d;
-  --color-cizgi: #cbdadc;
-  --color-iyi: #1b6e3f;
-  --color-uyari: #8a5200;
-  --color-hata: #a8261c;
+  --color-deep: #083d4a;
+  --color-ocean: #0f6b7a;
+  --color-surface: #edf4f4;
+  --color-accent: #ffc83d;
+  --color-ink: #10262c;
+  --color-muted: #4f666d;
+  --color-line: #cbdadc;
+  --color-success: #1b6e3f;
+  --color-warning: #8a5200;
+  --color-danger: #a8261c;
 
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -25,28 +25,28 @@
   --text-3xl--line-height: 1.08;
   --text-4xl--line-height: 1.02;
 
-  --radius-kontrol: 4px;
-  --radius-kart: 10px;
+  --radius-control: 4px;
+  --radius-card: 10px;
   --shadow-panel: 0 18px 48px -12px rgb(8 61 74 / 0.45);
 }
 
-@utility genis {
+@utility wide {
   font-stretch: 115%;
 }
 
-@utility rakam {
+@utility tabular {
   font-variant-numeric: tabular-nums;
 }
 
 @layer base {
   body {
-    @apply bg-white text-murekkep antialiased;
+    @apply bg-white text-ink antialiased;
   }
 
   h1,
   h2,
   h3 {
-    @apply genis font-bold text-balance text-derin;
+    @apply wide font-bold text-balance text-deep;
   }
 
   button,
@@ -55,11 +55,11 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-deniz);
+    outline: 3px solid var(--color-ocean);
     outline-offset: 2px;
   }
 
   .on-dark :focus-visible {
-    outline-color: var(--color-fener);
+    outline-color: var(--color-accent);
   }
 }

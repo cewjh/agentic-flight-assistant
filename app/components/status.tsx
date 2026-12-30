@@ -1,11 +1,11 @@
 import type { FlightView } from "../../server/domain/flights.ts";
 
 const LOOK = {
-  scheduled: ["Zamanında", "text-iyi"],
-  delayed: ["Rötarlı", "text-uyari"],
-  departed: ["Kalktı", "text-gri"],
-  landed: ["İndi", "text-gri"],
-  cancelled: ["İptal", "text-hata"],
+  scheduled: ["Zamanında", "text-success"],
+  delayed: ["Rötarlı", "text-warning"],
+  departed: ["Kalktı", "text-muted"],
+  landed: ["İndi", "text-muted"],
+  cancelled: ["İptal", "text-danger"],
 } as const;
 
 export function FlightStatus({ status }: { status: FlightView["status"] }) {

@@ -134,7 +134,7 @@ describe("signed in", () => {
     const forged = () => {
       const body = new URLSearchParams({ password: env.ADMIN_PASSWORD });
       const headers = { Origin: "https://evil.test" };
-      return { request: new Request(`${ORIGIN}/admin/giris`, { method: "POST", headers, body }) };
+      return { request: new Request(`${ORIGIN}/admin/login`, { method: "POST", headers, body }) };
     };
     await expect(login(forged() as never)).rejects.toMatchObject({ status: 403 });
     expect(() => logout(forged() as never)).toThrow(expect.objectContaining({ status: 403 }));
@@ -149,7 +149,7 @@ describe("signed in", () => {
   });
 
   test("another site cannot send a form", async () => {
-    const request = new Request(`${ORIGIN}/admin/ayarlar`, {
+    const request = new Request(`${ORIGIN}/admin/settings`, {
       method: "POST",
       headers: { Cookie: await signIn(), Origin: "https://evil.test" },
     });

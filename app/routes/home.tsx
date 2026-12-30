@@ -35,18 +35,18 @@ function AskForm() {
   };
   return (
     <div>
-      <form onSubmit={submit} className="flex rounded-kontrol bg-white p-1.5">
+      <form onSubmit={submit} className="flex rounded-control bg-white p-1.5">
         <input
           value={text}
           onChange={(event) => setText(event.target.value)}
           aria-label="Asistana mesajınız"
           placeholder="Nereye, ne zaman?"
           maxLength={500}
-          className="min-w-0 grow rounded-kontrol px-3 text-lg text-murekkep placeholder:text-gri"
+          className="min-w-0 grow rounded-control px-3 text-lg text-ink placeholder:text-muted"
         />
         <button
           type="submit"
-          className="rounded-kontrol bg-fener px-5 py-3 font-bold text-derin hover:bg-[#ffd566]"
+          className="rounded-control bg-accent px-5 py-3 font-bold text-deep hover:bg-[#ffd566]"
         >
           Sor
         </button>
@@ -57,7 +57,7 @@ function AskForm() {
             <button
               type="button"
               onClick={() => openChat(example)}
-              className="text-left underline decoration-white/40 underline-offset-4 hover:decoration-fener"
+              className="text-left underline decoration-white/40 underline-offset-4 hover:decoration-accent"
             >
               {example}
             </button>
@@ -125,12 +125,12 @@ const FARES = [
   { rule: "Uçuşu biz iptal edersek", basic: "Tam iade", flex: "Tam iade" },
 ];
 
-const cell = "border-b border-cizgi py-4 pr-4 text-left align-baseline sm:pr-6";
+const cell = "border-b border-line py-4 pr-4 text-left align-baseline sm:pr-6";
 
 export default function Home() {
   return (
     <>
-      <section className="on-dark bg-derin text-white">
+      <section className="on-dark bg-deep text-white">
         <div className="mx-auto grid max-w-280 items-center gap-x-10 gap-y-12 px-5 pt-10 pb-16 lg:grid-cols-[1fr_1.15fr] lg:pb-20">
           <div className="min-w-0">
             <h1 className="text-3xl text-white sm:text-4xl">Uçuşunuzu yazarak halledin</h1>
@@ -148,7 +148,7 @@ export default function Home() {
         <h2 className="text-2xl">Akkıyı’dan nereye uçuyoruz</h2>
         <div className="mt-8">
           <table className="w-full border-collapse">
-            <thead className="text-sm text-gri">
+            <thead className="text-sm text-muted">
               <tr>
                 <th className={`${cell} font-normal`}>Şehir</th>
                 <th className={`${cell} font-normal`}>Kalkış</th>
@@ -160,22 +160,22 @@ export default function Home() {
             <tbody>
               {ROUTES.map(({ city, times, days, duration }) => (
                 <tr key={city}>
-                  <th scope="row" className={`${cell} genis text-xl font-bold text-derin`}>
+                  <th scope="row" className={`${cell} wide text-xl font-bold text-deep`}>
                     {city}
                   </th>
-                  <td className={`${cell} rakam`}>
+                  <td className={`${cell} tabular`}>
                     {times.join(", ")}
-                    <span className="block text-sm text-gri md:hidden">
+                    <span className="block text-sm text-muted md:hidden">
                       {days}, {duration}
                     </span>
                   </td>
                   <td className={`${cell} max-md:hidden`}>{days}</td>
-                  <td className={`${cell} rakam max-md:hidden`}>{duration}</td>
+                  <td className={`${cell} tabular max-md:hidden`}>{duration}</td>
                   <td className={`${cell} pr-0 text-right`}>
                     <button
                       type="button"
                       onClick={() => openChat(`Akkıyı’dan ${city} uçuşu için bilet bakıyorum.`)}
-                      className="whitespace-nowrap font-semibold text-deniz underline underline-offset-4 hover:text-derin"
+                      className="whitespace-nowrap font-semibold text-ocean underline underline-offset-4 hover:text-deep"
                     >
                       Bilet sor<span className="sr-only">: {city}</span>
                     </button>
@@ -200,13 +200,13 @@ export default function Home() {
           <div className={cardClass}>
             <ActionSummary action={EXAMPLE} />
           </div>
-          <figcaption className="mt-3 text-sm text-gri">
+          <figcaption className="mt-3 text-sm text-muted">
             Örnek kart, gerçek bir bilet değil
           </figcaption>
         </figure>
       </section>
 
-      <section className="bg-kopuk">
+      <section className="bg-surface">
         <div className="mx-auto grid max-w-280 gap-x-16 gap-y-8 px-5 py-16 lg:grid-cols-[1fr_2fr] lg:py-24">
           <div>
             <h2 className="text-2xl">Basic ve Flex</h2>
@@ -218,7 +218,7 @@ export default function Home() {
           <div>
             <table className="w-full border-collapse">
               <thead>
-                <tr className="genis text-lg text-derin">
+                <tr className="wide text-lg text-deep">
                   <td className={cell} />
                   <th className={cell}>Basic</th>
                   <th className={cell}>Flex</th>

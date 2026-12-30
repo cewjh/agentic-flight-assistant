@@ -53,14 +53,14 @@ function Marker({ departure }: { departure: Departure }) {
       type="button"
       onClick={() => askAbout(departure)}
       aria-label={`${time} ${city} uçuşunu asistana sor`}
-      className="absolute whitespace-nowrap max-sm:hidden rounded-kontrol px-1.5 py-0.5 text-sm text-white hover:text-fener"
+      className="absolute whitespace-nowrap max-sm:hidden rounded-control px-1.5 py-0.5 text-sm text-white hover:text-accent"
       style={{
         left: `${50 + x * 35.5}%`,
         top: `${50 + y * 35.5}%`,
         transform: `translate(${shift}, -50%)`,
       }}
     >
-      <span className="genis rakam font-bold">{time} </span>
+      <span className="wide tabular font-bold">{time} </span>
       {city}
     </button>
   );
@@ -100,7 +100,7 @@ export function DepartureClock() {
               cy="-126"
               r="5.5"
               transform={`rotate(${angles(departsAt).hour})`}
-              className="fill-derin stroke-white"
+              className="fill-deep stroke-white"
               strokeWidth="3"
             />
           ))}
@@ -111,7 +111,7 @@ export function DepartureClock() {
           />
           <path
             d={wingPath(108, 8)}
-            className={`fill-fener ${SWEEP}`}
+            className={`fill-accent ${SWEEP}`}
             style={turn(clockwise(BIRD.minute, time.minute))}
           />
           <circle r="10" className="fill-white" />
@@ -132,7 +132,7 @@ export function DepartureClock() {
                 aria-label={`${formatClock(departure.departsAt)} ${departure.city} uçuşunu asistana sor`}
                 className="w-full py-2 text-left"
               >
-                <span className="genis rakam mr-2 font-bold">
+                <span className="wide tabular mr-2 font-bold">
                   {formatClock(departure.departsAt)}
                 </span>
                 {departure.city}

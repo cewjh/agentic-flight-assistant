@@ -26,7 +26,7 @@ const REASONS: Record<NonNullable<PendingActionView["reason"]>, string> = {
 function Flight({ label, flight }: { label?: string; flight: FlightLine }) {
   return (
     <p>
-      {label && <span className="mr-2 text-gri">{label}</span>}
+      {label && <span className="mr-2 text-muted">{label}</span>}
       <strong>
         {cityOf(flight.origin)} – {cityOf(flight.destination)}
       </strong>
@@ -60,12 +60,12 @@ export function ActionSummary({ action }: { action: Summary }) {
       <div className="mt-3 space-y-2">
         <Flight label={newFlight && "Şu anki"} flight={flight} />
         {newFlight && <Flight label="Yeni" flight={newFlight} />}
-        <p className="text-sm text-gri">
+        <p className="text-sm text-muted">
           {action.passengerName}, {action.fareType === "flex" ? "Flex" : "Basic"} bilet
           {action.bookingCode && `, ${action.bookingCode}`}
         </p>
       </div>
-      <dl className="rakam mt-4 grid grid-cols-[1fr_auto] gap-y-1 border-cizgi border-t pt-3">
+      <dl className="tabular mt-4 grid grid-cols-[1fr_auto] gap-y-1 border-line border-t pt-3">
         {rows.map(([name, value]) => (
           <div key={name} className="col-span-2 flex justify-between text-sm">
             <dt>{name}</dt>
@@ -73,9 +73,9 @@ export function ActionSummary({ action }: { action: Summary }) {
           </div>
         ))}
         <dt className="self-end font-semibold">{total[0]}</dt>
-        <dd className="genis text-xl font-bold text-derin">{formatMoney(total[1])}</dd>
+        <dd className="wide text-xl font-bold text-deep">{formatMoney(total[1])}</dd>
       </dl>
-      {reason && <p className="mt-2 text-sm text-gri">{REASONS[reason]}</p>}
+      {reason && <p className="mt-2 text-sm text-muted">{REASONS[reason]}</p>}
     </>
   );
 }
@@ -85,7 +85,7 @@ const APPROVE = {
   cancel: "Onayla ve iptal et",
   change: "Onayla ve değiştir",
 };
-export const cardClass = "rounded-kart border border-cizgi bg-white p-4";
+export const cardClass = "rounded-card border border-line bg-white p-4";
 
 function useStoredAction(toolCallId: string) {
   const [state, setState] = useState<{ action?: PendingActionView; failed?: boolean }>({});
@@ -138,7 +138,7 @@ export function ApprovalCard({
     return open ? (
       <div className={cardClass}>
         <p>İşlemin ayrıntıları yüklenemedi. Görmeden onaylamayın.</p>
-        <button type="button" onClick={retry} className="mt-2 font-semibold text-deniz underline">
+        <button type="button" onClick={retry} className="mt-2 font-semibold text-ocean underline">
           Yeniden yükle
         </button>
       </div>
@@ -149,7 +149,7 @@ export function ApprovalCard({
   return (
     <section
       aria-label={TITLES[action.kind]}
-      className={`${cardClass} ${answerable ? "border-2 border-deniz" : ""}`}
+      className={`${cardClass} ${answerable ? "border-2 border-ocean" : ""}`}
     >
       <ActionSummary action={action} />
       {answerable && (
@@ -158,30 +158,30 @@ export function ApprovalCard({
             <button
               type="button"
               onClick={() => onAnswer(part.approval.id, true)}
-              className="grow rounded-kontrol bg-deniz px-4 py-2.5 font-bold text-white hover:bg-derin"
+              className="grow rounded-control bg-ocean px-4 py-2.5 font-bold text-white hover:bg-deep"
             >
               {APPROVE[action.kind]}
             </button>
             <button
               type="button"
               onClick={() => onAnswer(part.approval.id, false)}
-              className="rounded-kontrol border border-deniz px-4 py-2.5 font-semibold text-deniz hover:bg-kopuk"
+              className="rounded-control border border-ocean px-4 py-2.5 font-semibold text-ocean hover:bg-surface"
             >
               Vazgeç
             </button>
           </div>
-          <p className="mt-2 text-sm text-gri">
+          <p className="mt-2 text-sm text-muted">
             Siz onaylamadan hiçbir şey değişmez. Son onay saati {formatClock(action.expiresAt)}.
           </p>
         </>
       )}
       {open && expired && (
-        <p className="mt-4 font-semibold text-uyari">
+        <p className="mt-4 font-semibold text-warning">
           Onay süresi doldu, hiçbir şey değişmedi. İsterseniz işlemi yeniden isteyin.
         </p>
       )}
       {open && !expired && !answerable && (
-        <p className="mt-4 font-semibold text-gri">
+        <p className="mt-4 font-semibold text-muted">
           {action.status === "committed"
             ? "Bu işlem daha önce onaylandı."
             : "Bu kart artık geçerli değil, hiçbir şey değişmedi. İsterseniz işlemi yeniden isteyin."}

@@ -9,7 +9,7 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 function Connecting({ children = "Bağlanıyor…" }: { children?: string }) {
   return (
-    <p className="p-4 text-gri" role="status">
+    <p className="p-4 text-muted" role="status">
       {children}
     </p>
   );
@@ -80,15 +80,15 @@ export default function ChatPanel({
       ref={panel}
       aria-label="Yelkovan asistanı"
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="fixed inset-0 z-20 flex flex-col overflow-clip bg-white shadow-panel sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-105 sm:rounded-kart"
+      className="fixed inset-0 z-20 flex flex-col overflow-clip bg-white shadow-panel sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-105 sm:rounded-card"
     >
-      <header className="on-dark flex items-center gap-2.5 bg-derin px-4 py-3 text-white">
-        <Logo className="size-7 text-fener" />
+      <header className="on-dark flex items-center gap-2.5 bg-deep px-4 py-3 text-white">
+        <Logo className="size-7 text-accent" />
         <h2 className="text-base text-white">Yelkovan asistanı</h2>
         <button
           type="button"
           onClick={onClose}
-          className="ml-auto rounded-kontrol px-3 py-1.5 font-semibold hover:bg-white/10"
+          className="ml-auto rounded-control px-3 py-1.5 font-semibold hover:bg-white/10"
         >
           Kapat
         </button>
@@ -113,7 +113,7 @@ export default function ChatPanel({
                 type="button"
                 ref={focusOnMount}
                 onClick={connect}
-                className="mt-3 rounded-kontrol bg-deniz px-4 py-2.5 font-bold text-white hover:bg-derin"
+                className="mt-3 rounded-control bg-ocean px-4 py-2.5 font-bold text-white hover:bg-deep"
               >
                 Yeniden bağlan
               </button>

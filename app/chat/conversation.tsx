@@ -23,16 +23,16 @@ const STARTERS = [
 ];
 
 const DOT = {
-  running: "animate-pulse bg-deniz",
-  done: "bg-iyi",
-  failed: "bg-hata",
-  declined: "bg-gri",
+  running: "animate-pulse bg-ocean",
+  done: "bg-success",
+  failed: "bg-danger",
+  declined: "bg-muted",
 };
 
 function StatusLine({ part }: { part: ToolPart }) {
   const { text, state } = toolLabel(part);
   return (
-    <p className="flex items-center gap-2 text-sm text-gri">
+    <p className="flex items-center gap-2 text-sm text-muted">
       <span className={`size-2 shrink-0 rounded-full ${DOT[state]}`} aria-hidden="true" />
       {text}
     </p>
@@ -234,7 +234,7 @@ export function Conversation({
                 Merhaba. Uçuş arayabilir, biletlerinizi gösterebilir, bilet alabilir, değiştirebilir
                 veya iptal edebilirim.
               </p>
-              <p className="mt-3 text-sm text-gri">
+              <p className="mt-3 text-sm text-muted">
                 Bu bir demo: gerçek kişisel bilgi yazmayın. Sohbetler kaydedilir ve 7 gün
                 kullanılmayınca silinir.
               </p>
@@ -244,7 +244,7 @@ export function Conversation({
                     <button
                       type="button"
                       onClick={() => send(text)}
-                      className="text-left font-semibold text-deniz underline underline-offset-4 hover:text-derin"
+                      className="text-left font-semibold text-ocean underline underline-offset-4 hover:text-deep"
                     >
                       {text}
                     </button>
@@ -257,7 +257,7 @@ export function Conversation({
             message.role === "user" ? (
               <p
                 key={message.id}
-                className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-kart bg-kopuk px-4 py-2.5 wrap-anywhere"
+                className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-card bg-surface px-4 py-2.5 wrap-anywhere"
               >
                 <span className="sr-only">Siz: </span>
                 {message.parts.map((part) => (part.type === "text" ? part.text : "")).join("")}
@@ -278,16 +278,16 @@ export function Conversation({
             ),
           )}
           {interrupted && (
-            <p className="text-sm text-uyari">Bağlantı koptu, yeniden bağlanılıyor…</p>
+            <p className="text-sm text-warning">Bağlantı koptu, yeniden bağlanılıyor…</p>
           )}
           {busy && !shows && !interrupted && (
-            <p className="flex items-center gap-2 text-sm text-gri">
+            <p className="flex items-center gap-2 text-sm text-muted">
               <span className={`size-2 rounded-full ${DOT.running}`} aria-hidden="true" />
               Düşünüyor…
             </p>
           )}
           {problem && (
-            <div role="alert" className="border-hata border-l-3 pl-3">
+            <div role="alert" className="border-danger border-l-3 pl-3">
               <p>
                 {changed
                   ? "Asistan cevabını tamamlayamadı. İşleminizin son durumu Biletlerim sayfasında."
@@ -297,7 +297,7 @@ export function Conversation({
                 <button
                   type="button"
                   onClick={() => chat.regenerate()}
-                  className="mt-1 font-semibold text-deniz underline underline-offset-4"
+                  className="mt-1 font-semibold text-ocean underline underline-offset-4"
                 >
                   Tekrar dene
                 </button>
@@ -306,7 +306,7 @@ export function Conversation({
           )}
         </div>
       </div>
-      <form onSubmit={submit} className="flex items-end gap-2 border-cizgi border-t p-3">
+      <form onSubmit={submit} className="flex items-end gap-2 border-line border-t p-3">
         <textarea
           ref={input}
           value={draft}
@@ -316,7 +316,7 @@ export function Conversation({
           maxLength={2000}
           aria-label="Mesajınız"
           placeholder="Mesajınızı yazın"
-          className="field-sizing-content max-h-32 min-h-11 grow resize-none rounded-kontrol border border-gri px-3 py-2.5"
+          className="field-sizing-content max-h-32 min-h-11 grow resize-none rounded-control border border-muted px-3 py-2.5"
         />
         {busy ? (
           // The keys keep React from turning one button into the other in the middle of a click.
@@ -327,7 +327,7 @@ export function Conversation({
             onClick={() => {
               if (Date.now() - sentAt.current > STOP_DELAY_MS) chat.stop();
             }}
-            className="h-11 rounded-kontrol border border-deniz px-4 font-semibold text-deniz hover:bg-kopuk"
+            className="h-11 rounded-control border border-ocean px-4 font-semibold text-ocean hover:bg-surface"
           >
             Durdur
           </button>
@@ -337,7 +337,7 @@ export function Conversation({
             ref={passFocusOn}
             type="submit"
             disabled={!draft.trim()}
-            className="h-11 rounded-kontrol bg-deniz px-4 font-bold text-white hover:bg-derin disabled:bg-gri"
+            className="h-11 rounded-control bg-ocean px-4 font-bold text-white hover:bg-deep disabled:bg-muted"
           >
             Gönder
           </button>

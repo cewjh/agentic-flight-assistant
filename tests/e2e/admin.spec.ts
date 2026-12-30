@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { visit } from "./visit.ts";
 
 test("the admin signs in, reads the panel, changes a limit and signs out", async ({ page }) => {
-  await visit(page, "/admin/ayarlar");
+  await visit(page, "/admin/settings");
   await expect(page.getByRole("heading", { name: "Ayarlar" })).toHaveCount(0);
 
   await page.getByLabel("Şifre").fill("wrong");
@@ -23,5 +23,5 @@ test("the admin signs in, reads the panel, changes a limit and signs out", async
 
   await page.getByRole("button", { name: "Çıkış yap" }).click();
   await expect(page.getByLabel("Şifre")).toBeVisible();
-  expect((await page.request.get("/admin/dokumanlar")).status()).toBe(401);
+  expect((await page.request.get("/admin/documents")).status()).toBe(401);
 });

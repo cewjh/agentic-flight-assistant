@@ -10,14 +10,14 @@ Defined in `app/app.css`; use the names, never raw values.
 
 | Token | Value | Role |
 |---|---|---|
-| `derin` | `#083D4A` | Hero, footer and chat header ground; headings |
-| `deniz` | `#0F6B7A` | Buttons, links, focus on light ground |
-| `kopuk` | `#EDF4F4` | Quiet ground: table heads, chat bubbles, hover |
-| `fener` | `#FFC83D` | The minute hand and the main action on dark ground. Nothing else |
-| `murekkep` | `#10262C` | Text |
-| `gri` | `#4F666D` | Secondary text |
-| `cizgi` | `#CBDADC` | Borders |
-| `iyi` / `uyari` / `hata` | `#1B6E3F` / `#8A5200` / `#A8261C` | On time, delayed, cancelled or failed; always with words, never color alone |
+| `deep` | `#083D4A` | Hero, footer and chat header ground; headings |
+| `ocean` | `#0F6B7A` | Buttons, links, focus on light ground |
+| `surface` | `#EDF4F4` | Quiet ground: table heads, chat bubbles, hover |
+| `accent` | `#FFC83D` | The minute hand and the main action on dark ground. Nothing else |
+| `ink` | `#10262C` | Text |
+| `muted` | `#4F666D` | Secondary text |
+| `line` | `#CBDADC` | Borders |
+| `success` / `warning` / `danger` | `#1B6E3F` / `#8A5200` / `#A8261C` | On time, delayed, cancelled or failed; always with words, never color alone |
 
 The page ground is white. There is no dark mode.
 
@@ -31,7 +31,7 @@ One family, Archivo, in two widths: 115% for headings and clock times, 100% for 
 
 ## Components
 
-- **Button:** `fener` on dark ground, `deniz` on light, outlined for the second choice. A button says what happens: "Onayla ve iptal et", not "Tamam".
+- **Button:** `accent` on dark ground, `ocean` on light, outlined for the second choice. A button says what happens: "Onayla ve iptal et", not "Tamam".
 - **Board row:** time first and largest, then city, flight number, status.
 - **Status:** dot plus word.
 - **Cards** are for things you can hold: a ticket, an approval. Text sections are not cards.

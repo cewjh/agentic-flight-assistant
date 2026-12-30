@@ -39,7 +39,7 @@ export function ChatWidget() {
       ref={button}
       type="button"
       onClick={() => setOpen(true)}
-      className="fixed right-5 bottom-5 z-20 flex items-center gap-2.5 rounded-full bg-fener py-3 pr-5 pl-3.5 font-bold text-derin shadow-panel hover:bg-[#ffd566]"
+      className="fixed right-5 bottom-5 z-20 flex items-center gap-2.5 rounded-full bg-accent py-3 pr-5 pl-3.5 font-bold text-deep shadow-panel hover:bg-[#ffd566]"
     >
       <Logo className="size-7" />
       Asistana yazın
