@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { visit } from "./visit.ts";
 
 const log = (page: Page) => page.getByRole("log");
@@ -115,4 +115,58 @@ test("a double click on send neither stops the answer nor sends twice", async ({
   await page.getByRole("button", { name: "Gönder" }).dblclick();
   await expect(log(page)).toContainText("yardımcı olabilirim");
   await expect(log(page).getByText("Siz: merhaba")).toHaveCount(1);
+});
+
+test("stop keeps the draft and the keyboard stays in the panel", async ({ page }) => {
+  await openChat(page);
+  const input = page.getByRole("textbox", { name: "Mesajınız", exact: true });
+  await send(page, "uzun bir cevap ver");
+  await expect(log(page)).toContainText("Uzun bir cevap.");
+  await input.fill("sıradaki sorum");
+  // Longer than the moment after sending in which the button does nothing.
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Durdur" }).click();
+  // The whole answer takes about seven seconds.
+  await expect(page.getByRole("button", { name: "Gönder" })).toBeVisible({ timeout: 3_000 });
+  await expect(input).toHaveValue("sıradaki sorum");
+  await page.keyboard.press("Escape");
+  await expect(log(page)).toHaveCount(0);
+});
+
+test("an outage neither repeats a page request nor loses what the visitor wrote", async ({
+  page,
+}) => {
+  // The outage has to last longer than the retries that used to restart the chat.
+  test.slow();
+  let refused = 0;
+  let down = false;
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/\/agents\//, (socket) => {
+    if (down) {
+      refused++;
+      socket.close();
+      return;
+    }
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  await visit(page, "/biletlerim");
+  // A new visitor gets the sample tickets with the first chat.
+  await page.getByRole("button", { name: "Asistanı aç" }).first().click();
+  await page.getByRole("button", { name: "İptal et" }).first().click();
+  const approve = page.getByRole("button", { name: "Onayla ve iptal et" });
+  await expect(approve).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Mesajınız", exact: true });
+  await input.fill("taslak");
+
+  down = true;
+  for (const socket of sockets) await socket.close();
+  await expect(log(page)).toContainText("Bağlantı koptu");
+  await expect.poll(() => refused, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
+  down = false;
+
+  await expect(log(page)).not.toContainText("Bağlantı koptu", { timeout: 30_000 });
+  await expect(input).toHaveValue("taslak");
+  await expect(approve).toBeVisible();
+  await expect(log(page).getByText(/^Siz: /)).toHaveCount(1);
 });

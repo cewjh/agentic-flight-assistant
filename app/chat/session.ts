@@ -64,6 +64,19 @@ async function solve(
   }
 }
 
+async function sessionState(signal?: AbortSignal) {
+  const response = await fetch("/api/session", { signal });
+  if (!response.ok) throw new Error(`Session check failed: ${response.status}`);
+  return ((await response.json()) as { data: { active: boolean; siteKey: string } }).data;
+}
+
+/** True only when the server says so. While it cannot be reached, nothing is known. */
+export const isSessionGone = () =>
+  sessionState().then(
+    ({ active }) => !active,
+    () => false,
+  );
+
 /**
  * Resolves once the browser has a session cookie. `isNew` tells whether it was created now. Abort
  * it when the panel closes, or the next one would find its container taken.
@@ -72,12 +85,10 @@ export async function ensureSession(
   container: HTMLElement,
   signal: AbortSignal,
 ): Promise<{ isNew: boolean }> {
-  const state = await fetch("/api/session", { signal });
-  if (!state.ok) throw new Error(`Session check failed: ${state.status}`);
-  const { data } = (await state.json()) as { data: { active: boolean; siteKey: string } };
-  if (data.active) return { isNew: false };
+  const { active, siteKey } = await sessionState(signal);
+  if (active) return { isNew: false };
 
-  const turnstileToken = await solve(container, data.siteKey, signal);
+  const turnstileToken = await solve(container, siteKey, signal);
   const created = await fetch("/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

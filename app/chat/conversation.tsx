@@ -1,8 +1,16 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAgent } from "agents/react";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useRevalidator } from "react-router";
 import { ApprovalCard } from "./approval.tsx";
+import type { PageRequest } from "./bridge.ts";
 import { DataCards } from "./cards.tsx";
 import { errorText, toolLabel } from "./labels.ts";
 import { RichText } from "./rich-text.tsx";
@@ -109,18 +117,20 @@ const writesDone = (messages: ChatMessage[]) =>
           (part.state === "output-error" && part.approval?.approved)),
     ).length;
 
-/** Refused connections in a row after which the session is checked again. */
-const MAX_FAILURES = 3;
+/** The session is checked after this many refused connections in a row, and again after as many. */
+const FAILURES_PER_CHECK = 3;
 /** A double click on "Gönder" would otherwise hit "Durdur", which takes its place. */
 const STOP_DELAY_MS = 500;
 
 export function Conversation({
   request,
-  onSessionLost,
+  onRequestSent,
+  onRefused,
 }: {
-  /** A message from the page that should be sent, with a number that is new for each request. */
-  request?: { id: number; text: string };
-  onSessionLost: () => void;
+  request?: PageRequest;
+  onRequestSent: () => void;
+  /** The server keeps refusing the connection, which it does when the session is gone. */
+  onRefused: () => void;
 }) {
   const [connected, setConnected] = useState(false);
   const [failures, setFailures] = useState(0);
@@ -143,11 +153,18 @@ export function Conversation({
   const input = useRef<HTMLTextAreaElement>(null);
   const { list, onScroll, followAgain } = useStickToEnd(messages);
 
-  // The server refuses the socket once the session is gone. Offline, waiting is enough.
-  const lost = failures >= MAX_FAILURES && navigator.onLine;
   useEffect(() => {
-    if (lost) onSessionLost();
-  }, [lost, onSessionLost]);
+    if (failures > 0 && failures % FAILURES_PER_CHECK === 0) onRefused();
+  }, [failures, onRefused]);
+
+  // "Gönder" and "Durdur" replace each other. The one that goes hands its focus to the list, or
+  // Escape would stop working.
+  const passFocusOn = useCallback(
+    (button: HTMLButtonElement) => () => {
+      if (document.activeElement === button) list.current?.focus();
+    },
+    [list],
+  );
 
   const sentAt = useRef(0);
   const send = (text: string) => {
@@ -157,12 +174,14 @@ export function Conversation({
     chat.sendMessage({ text: text.trim() });
   };
 
-  const handled = useRef(0);
+  const handled = useRef<PageRequest>(undefined);
   useEffect(() => {
     // While an answer is coming the request waits, and the visitor's own draft stays as it is.
-    if (!request || !connected || busy || request.id === handled.current) return;
-    handled.current = request.id;
+    if (!request || !connected || busy || request === handled.current) return;
+    handled.current = request;
     send(request.text);
+    // Or a later start of the chat would send it once more.
+    onRequestSent();
   });
   useEffect(() => input.current?.focus(), []);
 
@@ -250,7 +269,7 @@ export function Conversation({
                 isLast={message === messages.at(-1)}
                 onAnswer={(id, approved) => {
                   followAgain();
-                  // The pressed button disappears; without this, Escape would stop working.
+                  // As with passFocusOn: the pressed button disappears.
                   list.current?.focus();
                   chat.addToolApprovalResponse({ id, approved });
                 }}
@@ -303,6 +322,7 @@ export function Conversation({
           // The keys keep React from turning one button into the other in the middle of a click.
           <button
             key="stop"
+            ref={passFocusOn}
             type="button"
             onClick={() => {
               if (Date.now() - sentAt.current > STOP_DELAY_MS) chat.stop();
@@ -314,6 +334,7 @@ export function Conversation({
         ) : (
           <button
             key="send"
+            ref={passFocusOn}
             type="submit"
             disabled={!draft.trim()}
             className="h-11 rounded-kontrol bg-deniz px-4 font-bold text-white hover:bg-derin disabled:bg-gri"

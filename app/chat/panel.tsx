@@ -1,8 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Logo } from "../components/hands.tsx";
+import type { PageRequest } from "./bridge.ts";
 import { Conversation } from "./conversation.tsx";
-import { ensureSession } from "./session.ts";
+import { ensureSession, isSessionGone } from "./session.ts";
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
@@ -17,9 +18,11 @@ function Connecting({ children = "Bağlanıyor…" }: { children?: string }) {
 /** Loaded on first use, so the site itself stays light. */
 export default function ChatPanel({
   request,
+  onRequestSent,
   onClose,
 }: {
-  request?: { id: number; text: string };
+  request?: PageRequest;
+  onRequestSent: () => void;
   onClose: () => void;
 }) {
   const [session, setSession] = useState<"opening" | "ready" | "failed">("opening");
@@ -64,6 +67,11 @@ export default function ChatPanel({
     setSession("opening");
     setAttempt((n) => n + 1);
   }, []);
+  // Starting over throws the draft away, so it happens only when the session has really ended.
+  // In any other outage the socket keeps trying on its own.
+  const checkSession = useCallback(async () => {
+    if (await isSessionGone()) connect();
+  }, [connect]);
 
   return (
     <section
@@ -85,7 +93,7 @@ export default function ChatPanel({
       </header>
       {session === "ready" ? (
         <Suspense fallback={<Connecting />}>
-          <Conversation request={request} onSessionLost={connect} />
+          <Conversation request={request} onRequestSent={onRequestSent} onRefused={checkSession} />
         </Suspense>
       ) : (
         <div className="grow">

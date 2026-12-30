@@ -1,3 +1,6 @@
+/** A message from the page that the chat should send. Each one is a new object. */
+export type PageRequest = { text: string };
+
 const OPEN_CHAT = "yelkovan:open-chat";
 
 /** Opens the chat from anywhere on the site. With a message, it is sent right away. */

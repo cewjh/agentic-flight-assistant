@@ -184,6 +184,8 @@ function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOpti
   if (/kota/i.test(text)) {
     throw modelError(429, "GenerateRequestsPerDayPerProjectPerModel-FreeTier");
   }
+  // Leaves time to press stop.
+  if (/uzun/i.test(text)) return { text: "Uzun bir cevap. ".repeat(40) };
   const script = SCRIPTS.find(({ when }) => when.test(text));
   return script?.next(results, text) ?? { text: "Merhaba! Uçuşlarınızda yardımcı olabilirim." };
 }

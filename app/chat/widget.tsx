@@ -1,20 +1,20 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Logo } from "../components/hands.tsx";
-import { onOpenChat } from "./bridge.ts";
+import { onOpenChat, type PageRequest } from "./bridge.ts";
 
 const ChatPanel = lazy(() => import("./panel.tsx"));
 
 /** The button in the corner and the panel it opens. Lives in the layout, so it survives navigation. */
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
-  const [request, setRequest] = useState<{ id: number; text: string }>();
+  const [request, setRequest] = useState<PageRequest>();
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(
     () =>
       onOpenChat((text) => {
         setOpen(true);
-        if (text) setRequest((last) => ({ id: (last?.id ?? 0) + 1, text }));
+        if (text) setRequest({ text });
       }),
     [],
   );
@@ -24,6 +24,7 @@ export function ChatWidget() {
       <Suspense>
         <ChatPanel
           request={request}
+          onRequestSent={() => setRequest(undefined)}
           onClose={() => {
             setOpen(false);
             setRequest(undefined);
