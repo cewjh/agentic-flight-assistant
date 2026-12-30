@@ -1,67 +1,67 @@
-# Plan: Agentic uçuş asistanı (MVP)
+# Plan: Agentic Flight Assistant (MVP)
 
-- **Yazıldı:** 2026-12-30
-- **Durum:** Uygulama 2026-12-30'da başladı. Biten commit'ler bölüm 6'da işaretlidir.
-- **Okuma kuralı:** Bu dosya tek başına yeterlidir. `(öneri)` işaretli değerler onaylı karar değil, değiştirilebilir varsayılandır.
+- **Written:** 2026-12-30
+- **Status:** Implementation started on 2026-12-30. Completed commits are checked off in section 6.
+- **Reading rule:** This file is self-contained. Values marked `(suggested)` are defaults that can be changed, not locked decisions.
 
-## 1. Amaç ve kapsam dışı
+## 1. Goal and non-goals
 
-**Amaç:** Tek kurgusal havayolunun, merkezi olan tek kurgusal havalimanına ait tanıtım sitesi. Sağ altta, tool kullanan LLM-first bir sohbet asistanı var. Bütün uçuş işlemleri sohbetten yapılır; site vitrindir.
+**Goal:** A showcase website for a single fictional airline operating from its single fictional hub airport. In the bottom-right corner sits a tool-using, LLM-first chat assistant. All flight operations happen in chat; the site is a showcase.
 
-**Ana demo senaryosu:** Kullanıcı "Yarınki uçuşum rötar yapmış, iade alabilir miyim?" yazar. Agent bileti bulur, durumu kontrol eder, iade kuralını bilgi tabanında arar, iptal tool'unu çağırır. Onay kartında iade tutarı görünür. Kullanıcı onaylayınca bilet iptal olur ve "Biletlerim" sayfası güncellenir. Bu sıra kodda yazmaz, LLM seçer.
+**Main demo scenario:** The user writes "My flight tomorrow is delayed, can I get a refund?" (in Turkish). The agent finds the booking, checks status, searches the refund rule in the knowledge base, and calls the cancel tool. The approval card displays the refund amount. Once approved, the booking is cancelled and the Bookings page updates. This order is not hardcoded; the LLM chooses it.
 
-**Yapılmayacaklar:**
+**Non-goals:**
 
-- Gerçek ödeme, gerçek uçuş verisi, aktarmalı uçuş, sesli asistan
-- Üyelik/login, personel paneli, e-posta veya SMS gönderimi
-- Check-in, koltuk seçimi, bagaj ekleme (ikinci faz)
-- Siteden form ile bilet alma
-- Alt agent'lar, niyet sınıflandırıcı, önceden yazılmış konuşma akışı
+- Real payments, real flight data, connecting flights, voice assistant
+- Accounts/login, staff panel, email or SMS notifications
+- Check-in, seat selection, extra baggage (phase two)
+- Booking via a website form
+- Sub-agents, intent classifiers, hardcoded conversation flows
 
-## 2. Ortam ve kesinleşmiş kararlar
+## 2. Environment and locked decisions
 
-**Ortam:** Windows 11, Node 22.24, pnpm 12, Git 2.55. CI `ubuntu-latest`. React Router 8 en az Node 22.22 ister.
+**Environment:** Windows 11, Node 22.24, pnpm 12, Git 2.55. CI runs on `ubuntu-latest`. React Router 8 requires Node >= 22.22.
 
-| Konu         | Karar                                                 | Neden                                                     |
-| ------------ | ----------------------------------------------------- | --------------------------------------------------------- |
-| Dil          | TypeScript, tek paket, tek Worker                     | Site, API ve agent aynı tipleri paylaşır                  |
-| Agent        | AI SDK 7 + Cloudflare Agents SDK (`AIChatAgent`)      | Tool döngüsü birinden, kalıcı sohbet ve akış diğerinden   |
-| Agent sayısı | Tek agent                                             | 7 işlem tool'u için orchestrator gecikme ve maliyet ekler |
-| Model        | `gemini-3.5-flash-lite` (öneri), test ve canlıda aynı | Ucuz; testte görülen davranış canlıda da geçerli olur     |
-| İlişkisel DB | Cloudflare D1 + Drizzle                               | Tipli şema ve migration; oturum, bilet, onay kaydı burada |
-| Bilgi tabanı | Cloudflare AI Search, `@cf/baai/bge-m3`               | Yükleme, parçalama ve indeksleme hazır gelir              |
-| Site         | React Router 8 (SSR), Tailwind 4, AI Elements         | Cloudflare Vite eklentisiyle çalışır                      |
-| GenUI        | Tipli React kartları + tek ekranda json-render        | Onay kartını asla LLM üretmez                             |
-| HITL         | SDK onayı + sunucuda bekleyen işlem kaydı             | Onaydan sonra kod aynı kaydı tekrar kontrol eder          |
-| Oturum       | Otomatik misafir oturumu, HttpOnly cookie             | Veriler ayrılır, login gerekmez                           |
-| Admin        | Tek şifre, imzalı cookie                              | Jüriyle paylaşması kolay                                  |
-| İzleme       | Cloudflare Logs, Traces ve Agent tracing              | Ek servis yok                                             |
-| Eval         | Vitest puanlar, Langfuse sonuçları saklar             | Yalnızca eval'de kullanılır, canlı Worker'a girmez        |
-| CI/CD        | GitHub Actions                                        | PR'da kontrol, `main`'de migration ve deploy              |
-| CLI          | `cf`; Commit 1'de sorun çıkarsa Wrangler              | Cloudflare'in yeni projeler için önerisi                  |
-| Plan         | Workers Free ile başla                                | LLM ve DB beklemek CPU sayılmaz; ilk deploy'da ölçülür    |
+| Area          | Decision                                              | Reason                                                               |
+| ------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
+| Language      | TypeScript, single package, single Worker             | Site, API, and agent share types                                     |
+| Agent         | AI SDK 7 + Cloudflare Agents SDK (`AIChatAgent`)      | Tool loop from one; persistent chat and streaming from the other     |
+| Agent count   | Single agent                                          | For 7 action tools, an orchestrator adds latency and cost            |
+| Model         | `gemini-3.5-flash-lite` (suggested), same in test/prod | Cheap; behavior seen in evals matches production                     |
+| Relational DB | Cloudflare D1 + Drizzle                               | Typed schema and migrations; sessions, bookings, pending actions     |
+| Knowledge base | Cloudflare AI Search, `@cf/baai/bge-m3`              | Upload, chunking, and indexing come built in                         |
+| Site          | React Router 8 (SSR), Tailwind 4, AI Elements         | Works with the Cloudflare Vite plugin                                |
+| GenUI         | Typed React cards + `json-render` on one screen       | Approval cards are never generated by the LLM                        |
+| HITL          | SDK approval + server-side pending action record      | Code rechecks the same record after approval                         |
+| Session       | Automatic guest session, `HttpOnly` cookie            | Isolates data without requiring login                                |
+| Admin         | Single password, signed cookie                        | Easy to share with reviewers                                         |
+| Observability | Cloudflare Logs, Traces, and Agent tracing            | No extra service needed                                              |
+| Eval          | Vitest scores, Langfuse stores results                | Eval-only; never bundled into the live Worker                        |
+| CI/CD         | GitHub Actions                                        | Checks on PR, migrations and deploy on `main`                        |
+| CLI           | `cf`; Wrangler only if Commit 1 hits a blocker        | Cloudflare's recommendation for new projects                         |
+| Plan          | Start on Workers Free                                 | Waiting on LLM/DB does not count as CPU; measure on first deploy     |
 
-**2026-12-30'da npm'de görülen sürümler (pinlenecek):** `ai` 7.1.22, `@ai-sdk/react` 4.0.218, `@ai-sdk/google` 4.0.149, `agents` 0.38.1, `@cloudflare/ai-chat` 0.13.0, `cf` 1.4.0, `wrangler` 4.177.0, `@cloudflare/vite-plugin` 2.2.3, `@cloudflare/vitest-plugin` 1.13.2, `react-router` ve `@react-router/dev` 8.5.5, `react` 19.3.1, `vite` 8.4.6, `vitest` 5.1.2, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, `zod` 4.6.7, `@json-render/core` ve `@json-render/react` 0.24.0, `tailwindcss` 4.3.5, `@biomejs/biome` 2.6.12, `@playwright/test` 1.66.1, `typescript` 7.1.2, `@langfuse/client`, `@langfuse/otel` ve `@langfuse/tracing` 6.3.0.
+**Versions observed on npm on 2026-12-30 (pinned):** `ai` 7.1.22, `@ai-sdk/react` 4.0.218, `@ai-sdk/google` 4.0.149, `agents` 0.38.1, `@cloudflare/ai-chat` 0.13.0, `cf` 1.4.0, `wrangler` 4.177.0, `@cloudflare/vite-plugin` 2.2.3, `@cloudflare/vitest-plugin` 1.13.2, `react-router` and `@react-router/dev` 8.5.5, `react` 19.3.1, `vite` 8.4.6, `vitest` 5.1.2, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, `zod` 4.6.7, `@json-render/core` and `@json-render/react` 0.24.0, `tailwindcss` 4.3.5, `@biomejs/biome` 2.6.12, `@playwright/test` 1.66.1, `typescript` 7.1.2, `@langfuse/client`, `@langfuse/otel`, and `@langfuse/tracing` 6.3.0.
 
-`agents`, `@cloudflare/ai-chat` ve `@json-render/*` 1.0 öncesi: `^` kullanma, tam sürüm yaz.
+`agents`, `@cloudflare/ai-chat`, and `@json-render/*` are pre-1.0: do not use `^`, pin exact versions.
 
-## 3. Elenenler (yeniden önerme)
+## 3. Ruled-out options (do not re-propose)
 
-- **LangGraph / Python backend:** İkinci dil ve ikinci deploy ister.
-- **Tek DB'de vektör araması:** İlişkisel ve vektör tarafın ayrı olması istendi.
-- **Vectorize'ı elle kurmak:** AI Search aynı indeksi yönetiyor. AI Search Türkçe aramada yetersiz kalırsa yeniden bakılır.
-- **A2UI:** Tek React istemcisi için gereksiz katman.
-- **Onayı sohbete "evet" yazarak almak:** Belirsiz ve prompt injection'a açık.
-- **İade tutarını LLM'e hesaplatmak:** Tutar her seferinde değişebilir, test edilemez.
-- **DeepEval / Promptfoo:** Python veya ek araç getirir; Vitest + Langfuse yetiyor.
-- **40 senaryoluk eval:** Free Gemini kotasını zorluyor; 15 senaryo.
-- **Cloudflare Access ile admin girişi:** Jüriyle paylaşmak zor.
-- **Langfuse MCP:** Eval'i çalıştırmaz, yalnızca sonuç okur ve yazar. Sonuç okumak için `@langfuse/cli` aynı anahtarlarla yeter. Sonuçları sık sık sohbetten incelemek gerekirse eklenir.
-- **LLM ile puanlama:** İlk fazda yok, kota yer. Kodla ölçülemeyen bir kriter çıkarsa eklenir.
+- **LangGraph / Python backend:** Adds a second language and second deploy target.
+- **Vector search inside a single DB:** Relational and vector storage were intentionally kept separate.
+- **Manually managing Vectorize:** AI Search manages the same index. Revisit only if AI Search falls short on Turkish retrieval.
+- **A2UI:** Unnecessary layer for a single React client.
+- **Approving by typing "yes" in chat:** Ambiguous and vulnerable to prompt injection.
+- **Letting the LLM compute refund amounts:** Results can vary per call and cannot be strictly tested.
+- **DeepEval / Promptfoo:** Adds Python or extra tooling; Vitest + Langfuse are enough.
+- **40-scenario eval suite:** Exhausts the free Gemini quota; 15 scenarios.
+- **Cloudflare Access for admin login:** Harder to share with demo reviewers.
+- **Langfuse MCP:** Does not run evals, only reads/writes results. `@langfuse/cli` suffices with the same keys; add later only if frequent chat inspection is needed.
+- **LLM-as-a-judge:** Deferred to keep quota usage low; add only if a criterion cannot be measured in code.
 
-## 4. Dosya kapsamı
+## 4. File scope
 
-**Oluşturulacak:**
+**To be created:**
 
 ```text
 cloudflare.config.ts  vite.config.ts  react-router.config.ts  vitest.config.ts
@@ -70,46 +70,46 @@ playwright.config.ts  drizzle.config.ts  biome.json  tsconfig.json  package.json
 AGENTS.md  CLAUDE.md  DESIGN.md  README.md
 docs/NOW.md  docs/ARCHITECTURE.md  docs/plans/
 .agents/skills/  .claude/skills/
-workers/app.ts            Worker girişi: oturum, /agents/* yönlendirme, SSR, cron
+workers/app.ts            Worker entry: session, /agents/* routing, SSR, cron
 server/db/                schema.ts, client.ts
-migrations/               Drizzle'ın ürettiği SQL
+migrations/               Drizzle-generated SQL
 server/domain/            policy, refund, flights, bookings, pending-actions
 server/session/           guest, admin, turnstile, quota
 server/agent/             flight-agent, prompt, model, tools/
 server/kb/                search, documents
-kb/                       Kurgusal havayolu ve havalimanı dokümanları (.md)
+kb/                       Fictional airline and airport documents (.md)
 app/routes/               home, flights, bookings, admin/*, api/*
 app/components/           site/, chat/, genui/, admin/
-scripts/                  kurulum, seed, secret yükleme
+scripts/                  setup, seed, secret upload
 tests/unit/  tests/integration/  tests/e2e/  evals/
 ```
 
-**Repoya asla girmeyecek:** `.dev.vars`, `.prod.vars`, `.env`, `.wrangler/`, `.cloudflare/`, build ve test çıktıları.
+**Never committed:** `.dev.vars`, `.prod.vars`, `.env`, `.wrangler/`, `.cloudflare/`, build and test outputs.
 
-## 5. Sözleşmeler
+## 5. Contracts
 
-### 5.1 Tool'lar
+### 5.1 Tools
 
-Tool şemalarında `sessionId` veya kullanıcı kimliği **yoktur**. Kimlik agent'ın adından (`this.name`) gelir.
+Tool schemas **do not** include `sessionId` or user ID. Identity comes from the agent name (`this.name`).
 
-| Tool                  | Girdi                                          | Tür              |
+| Tool                  | Input                                          | Type             |
 | --------------------- | ---------------------------------------------- | ---------------- |
-| `search_flights`      | `origin`, `destination`, `date`, `passengers?` | okuma            |
-| `get_flight_status`   | `flightNumber`, `date`                         | okuma            |
-| `list_my_bookings`    | `includePast?`                                 | okuma            |
-| `search_knowledge`    | `query`                                        | okuma            |
-| `book_flight`         | `flightId`, `fareType`, `passengerName`        | onaylı yazma     |
-| `cancel_booking`      | `bookingCode`                                  | onaylı yazma     |
-| `change_booking_date` | `bookingCode`, `newFlightId`                   | onaylı yazma     |
-| `show_comparison`     | json-render spec'i                             | yalnızca görüntü |
+| `search_flights`      | `origin`, `destination`, `date`, `passengers?` | read             |
+| `get_flight_status`   | `flightNumber`, `date`                         | read             |
+| `list_my_bookings`    | `includePast?`                                 | read             |
+| `search_knowledge`    | `query`                                        | read             |
+| `book_flight`         | `flightId`, `fareType`, `passengerName`        | approved write   |
+| `cancel_booking`      | `bookingCode`                                  | approved write   |
+| `change_booking_date` | `bookingCode`, `newFlightId`                   | approved write   |
+| `show_comparison`     | json-render spec                               | view only        |
 
-`show_comparison` işlem yapmaz. Spec yalnızca uçuş ID'si taşır; fiyat ve saat DB'den doldurulur, böylece LLM sayı uyduramaz.
+`show_comparison` performs no write. Its spec carries flight IDs only; prices and times are filled in from the database so the LLM cannot invent numbers.
 
-**Tool sonucu:** `{ ok: true, data } | { ok: false, code, message, retryable, nextStep? }`. Tool beklenen hatada exception fırlatmaz.
+**Tool result:** `{ ok: true, data } | { ok: false, code, message, retryable, nextStep? }`. Tools do not throw on expected errors.
 
-**Döngü:** En fazla 10 adım. Thinking seviyesi `medium` ile başlar; Google, tool çağıran agent'larda `minimal` yerine bunu öneriyor.
+**Loop:** Max 10 steps. Thinking level starts at `medium`; Google recommends it over `minimal` for tool-calling agents.
 
-### 5.2 Tablolar (D1)
+### 5.2 Tables (D1)
 
 - `sessions`: id, token_hash, message_count, count_date, created_at, last_seen_at
 - `flight_schedules`: flight_number, origin, destination, departure_time, duration_min, weekdays, base_price, capacity, demo_delay_min
@@ -117,251 +117,251 @@ Tool şemalarında `sessionId` veya kullanıcı kimliği **yoktur**. Kimlik agen
 - `bookings`: id, code `UNIQUE`, session_id, flight_id, passenger_name, fare_type, price_paid, status, holds_seat, version
 - `pending_actions`: id, tool_call_id `UNIQUE`, session_id, kind, args_json, booking_id?, booking_version?, flight_id?, amount, status, expires_at
 - `action_receipts`: pending_action_id `PRIMARY KEY`, booking_id, booking_version, created_at; `UNIQUE(booking_id, booking_version)`
-- `tool_events`: session_id, tool, ok, code?, duration_ms, created_at (admin paneli için; argüman ve kişisel veri tutmaz)
-- `app_settings`: key, value (model, ek prompt, günlük limit)
+- `tool_events`: session_id, tool, ok, code?, duration_ms, created_at (for admin panel; stores no arguments or personal data)
+- `app_settings`: key, value (model, extra prompt, daily limits)
 - `admin_login_attempts`: ip_hash, attempted_at
 
-Para tam sayı ve kuruş cinsindendir. Zaman UTC saklanır, `Europe/Istanbul` ile gösterilir.
+Money is an integer in kuruş. Time is stored in UTC and displayed in `Europe/Istanbul`.
 
-### 5.3 Onay akışı (HITL)
+### 5.3 Approval flow (HITL)
 
-1. LLM yazma tool'unu çağırır.
-2. Onay callback'i `preparePendingAction()` çalıştırır: sahiplik ve uygunluğu kontrol eder, tutarı hesaplar, `pending_actions` satırını yazar. Aynı `tool_call_id` ikinci satır açmaz. Hazırlık başarısızsa onay istenmez, tool hata sonucunu döner.
-3. Kart, satırı `GET /api/pending-actions/:toolCallId` ile sunucudan okur. LLM'in yazdığı metin karta girmez.
-4. Kullanıcı **Onayla** veya **Vazgeç** butonuna basar.
-5. `execute`, `commitPendingAction()` çağırır: aynı oturum, süresi dolmamış, daha önce kullanılmamış, fiyat, koltuk ve bilet sürümü değişmemiş.
-6. Yazma tek bir D1 `batch()` içinde yapılır: önce `action_receipts` INSERT, sonra bilet, koltuk ve pending güncellemesi. Tekrar tıklama veya aynı bilete ikinci işlem UNIQUE hatasıyla bütün batch'i geri alır.
-7. Kontrol tutmazsa yazılmaz; agent `code` ile nedeni öğrenir ve yeni seçenek sunar.
+1. The LLM calls a write tool.
+2. The approval callback runs `preparePendingAction()`: checks ownership and eligibility, calculates amounts, inserts the `pending_actions` row. Duplicate `tool_call_id` never creates a second row. If preparation fails, approval is not requested and the tool returns the failure result.
+3. The card reads the row from the server via `GET /api/pending-actions/:toolCallId`. LLM text never enters the card.
+4. The user clicks **Approve** or **Decline** (Turkish labels in UI).
+5. `execute` calls `commitPendingAction()`: checks same session, not expired, unused, and unchanged price, seat count, and booking version.
+6. The write runs in a single D1 `batch()`: first `INSERT` into `action_receipts`, then booking, seat, and pending updates. A duplicate click or concurrent action on the same booking fails `UNIQUE` and rolls back the entire batch.
+7. If any check fails, nothing is written; the agent receives `code` and offers alternatives.
 
-Onay süresi 10 dakika (öneri).
+Approval TTL is 10 minutes (suggested).
 
-**Commit 2 sonucu (2026-12-30, `tests/contract/`):** `streamText`'in `toolApproval` ayarı `AIChatAgent` içinde çalışıyor; ayrı onay endpoint'i gerekmez.
-- Onaydan sonra SDK kuralı ikinci kez çalıştırır. `preparePendingAction()` bu yüzden aynı `tool_call_id` için aynı satırı döndürmek zorunda.
-- Hazırlık `{ ok: false }` **döndürürse** callback `undefined` döner. Hazırlık **exception fırlatırsa** satır yazılmış olabilir; callback `denied` döner, yoksa `execute` onaysız çalışıp o satırı işler.
-- `undefined` durumunda `execute` bekleyen kayıt bulamaz ve hata sonucu verir. Bekleyen kayıt yoksa asla yazılmaz.
-- İkinci çalıştırma `undefined` dönse bile onaylanmış tool çalışır; yalnızca `denied` durdurur. Bu yüzden süre, fiyat, koltuk ve sahiplik `commitPendingAction()` içinde yeniden kontrol edilir.
-- Çift onay mesajı ve istemcinin gönderdiği sahte "onaylandı" geçmişi tool'u çalıştırmadı.
-- `sendIdentityOnConnect: false` verilir, yoksa oturum ID'si istemciye gönderilir.
-- Test modeli: `ai/test` içindeki `MockLanguageModelV4`.
+**Commit 2 finding (2026-12-30, `tests/contract/`):** `streamText`'s `toolApproval` works inside `AIChatAgent`; no separate approval endpoint is needed.
+- After approval, the SDK runs the approval check a second time. `preparePendingAction()` must therefore return the same row for the same `tool_call_id`.
+- If preparation **returns** `{ ok: false }`, the callback returns `undefined`. If preparation **throws**, a row may already exist; the callback returns `denied`, otherwise `execute` would run without approval and commit that row.
+- With `undefined`, `execute` finds no pending row and returns a failure result. No pending row means no write.
+- Even if the second run returns `undefined`, an approved tool still executes; only `denied` stops it. Expiry, price, seats, and ownership are therefore rechecked inside `commitPendingAction()`.
+- Double approval messages and forged "approved" history from the client did not trigger execution.
+- `sendIdentityOnConnect: false` is set so the session ID is not leaked to the client.
+- Test model: `MockLanguageModelV4` from `ai/test`.
 
-### 5.4 Kurallar (öneri, `server/domain/policy.ts` tek kaynak)
+### 5.4 Policy rules (suggested, `server/domain/policy.ts` is the single source)
 
-- Basic bilet iptali: %25 kesinti. Örnek: 2.000 TL → 1.500 TL iade.
-- Flex bilet iptali: kesinti yok.
-- 180 dakika ve üzeri rötar: bilet tipine bakılmadan tam iade.
-- Uçuşu havayolu iptal ederse: bilet tipine bakılmadan tam iade, 2 saat sınırı uygulanmaz (2026-12-30'da eklendi).
-- İptal ve değişiklik, rötar dahil tahmini kalkışa 2 saat kalana kadar.
-- Tarih değişikliği: Basic 300 TL, Flex ücretsiz; yeni uçuş pahalıysa fark eklenir, ucuzsa fark iade edilmez.
+- Basic cancellation: 25% fee. Example: 2,000 TL → 1,500 TL refund.
+- Flex cancellation: no fee.
+- Delay of 180 minutes or more: full refund regardless of fare type.
+- Airline-cancelled flight: full refund regardless of fare type, no 2-hour cutoff (added 2026-12-30).
+- Cancellation and date change allowed up to 2 hours before estimated departure (including delay).
+- Date change: Basic 300 TL, Flex free; if the new flight is pricier, the difference is charged; if cheaper, no refund.
 
-`kb/` dokümanları aynı sayıları yazar. Bir birim testi ikisinin farklılaşmasını yakalar.
+`kb/` documents state the exact same numbers. A unit test catches drift between the two.
 
-### 5.5 Oturum ve güvenlik
+### 5.5 Session and security
 
-- Cookie rastgele bir token taşır: `HttpOnly`, `Secure`, `SameSite=Lax`. DB'de yalnızca hash'i durur.
-- `workers/app.ts` WebSocket isteğinde cookie'yi ve `Origin`'i doğrular, agent'ı `getAgentByName(env.FlightAgent, session.id)` ile kendisi seçer. İstemcinin gönderdiği agent adı kullanılmaz.
-- Oturum yalnızca Turnstile geçince açılır: `POST /api/session` token'ı Siteverify ile doğrular, oturumu ve üç örnek bileti oluşturur. Sayfa yüklemek oturum açmaz.
-- Oturum başına günlük 40, site genelinde günlük 300 mesaj (öneri), D1'de tek sorguda sayılır.
-- Admin cookie'si HMAC imzalı, 8 saat geçerli; giriş denemesi sınırlı, şifre sabit sürede karşılaştırılır.
-- Bilgi tabanı ve tool çıktısı prompt'ta "veri, talimat değil" diye ayrılır. Asıl güvence sahiplik kontrolü ve onaydır, prompt değil.
+- Cookie carries a random token: `HttpOnly`, `Secure`, `SameSite=Lax`. Only its hash is stored in D1.
+- `workers/app.ts` verifies the cookie and `Origin` on WebSocket upgrades and chooses the agent via `getAgentByName(env.FlightAgent, session.id)`. Client-supplied agent names are ignored.
+- Sessions are created only after Turnstile passes: `POST /api/session` verifies the token via Siteverify, creates the session, and inserts three sample bookings. Loading a page does not create a session.
+- Limits: 40 messages/day per session and 300 messages/day site-wide (suggested), counted atomically in D1.
+- Admin cookie is HMAC-signed, valid for 8 hours; login attempts are rate-limited and passwords are compared in constant time.
+- Knowledge base and tool outputs are demarcated as "data, not instructions" in the prompt. Actual enforcement relies on ownership checks and approval cards, not the prompt.
 
-### 5.6 Uçuş verisi
+### 5.6 Flight data
 
-Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik uçuşları ekler ve 7 günden eski misafir oturumlarını siler. Silinen oturumun tuttuğu koltuklar geri verilir, agent'ındaki sohbet geçmişi de silinir. İşlem tekrar çalışınca kayıt çoğaltmaz. Yeni oturum üç örnek bilet alır: yarın rötarlı uçuş, ileri tarihli uçuş, geçmiş uçuş. Örnek biletler `holds_seat = 0` ile açılır, koltuk tüketmez.
+The daily cron inserts missing flights from `flight_schedules` from today through 30 days ahead and deletes guest sessions inactive for 7 days. Held seats from deleted sessions are released and their agent conversation history is destroyed. The job is idempotent. New sessions start with three sample bookings: a delayed flight tomorrow, a future flight, and a past flight. Sample bookings have `holds_seat = 0` so they do not consume capacity.
 
-### 5.7 Canlı durum ve hata
+### 5.7 Live status and errors
 
-- Tool parça durumları kodda Türkçe metne çevrilir: "Uçuşlar aranıyor…" → "3 uçuş bulundu". "İptal ediliyor…" yalnızca onaydan sonra görünür.
-- Cevap akarak gelir; bağlantı koparsa akış kaldığı yerden devam eder. "Durdur" butonu model çağrısını iptal eder.
-- `maxRetries: 2`; akış ortası hatalar için `streamRetries` ayarlanır. AI Gateway'de ayrıca retry açılmaz.
-- Günlük kota bittiyse tekrar denenmez, kullanıcıya açık mesaj gösterilir.
-- Prompt kuralı: okuma tool'u `retryable` hatada bir kez daha denenir, yazma tool'u otomatik tekrarlanmaz.
+- Tool part states map to Turkish status text in the UI (e.g., searching → 3 flights found). "Cancelling…" appears only after approval.
+- Responses stream; reconnects resume the stream. The Stop button aborts the model call.
+- `maxRetries: 2`; `streamRetries` handles mid-stream failures. Extra retries are disabled in AI Gateway.
+- Exhausted daily quotas are not retried and show a clear message to the user.
+- Prompt rule: retry read tools once on `retryable` errors; never auto-retry write tools.
 
-### 5.8 Secret dosyaları
+### 5.8 Secret files
 
-Üç dosya ve `.gitignore` 2026-12-30'da oluşturuldu; rastgele değerler dolu. Değerler ekrana veya sohbete basılmaz. Canlı `TURNSTILE_SECRET_KEY` deploy öncesi script ile oluşturulup dosyaya yazılır.
+Three files and `.gitignore` were created on 2026-12-30 with random values filled in. Values are never printed or pasted into chat. The live `TURNSTILE_SECRET_KEY` is generated by script before deploy.
 
-| Dosya        | Anahtarlar                                                                                 | Kim doldurur       |
-| ------------ | ------------------------------------------------------------------------------------------ | ------------------ |
-| `.dev.vars`  | `GEMINI_API_KEY` (free), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Repo sahibi        |
-| `.dev.vars`  | `TURNSTILE_SECRET_KEY` (test), `SESSION_SECRET`, `ADMIN_PASSWORD`                          | Script             |
-| `.prod.vars` | `GEMINI_API_KEY` (ücretli)                                                                 | Repo sahibi        |
-| `.prod.vars` | `TURNSTILE_SECRET_KEY`, `SESSION_SECRET`, `ADMIN_PASSWORD`                                 | Script             |
-| `.env`       | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                            | Token: repo sahibi |
+| File         | Keys                                                                                       | Filled by         |
+| ------------ | ------------------------------------------------------------------------------------------ | ----------------- |
+| `.dev.vars`  | `GEMINI_API_KEY` (free), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Repo owner        |
+| `.dev.vars`  | `TURNSTILE_SECRET_KEY` (test), `SESSION_SECRET`, `ADMIN_PASSWORD`                          | Script            |
+| `.prod.vars` | `GEMINI_API_KEY` (paid)                                                                    | Repo owner        |
+| `.prod.vars` | `TURNSTILE_SECRET_KEY`, `SESSION_SECRET`, `ADMIN_PASSWORD`                                 | Script            |
+| `.env`       | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                                            | Token: repo owner |
 
-`.prod.vars` canlıya `cf deploy --secrets-file .prod.vars` ile gider. Cloudflare token'ı bu dosyaya yazılmaz, yoksa Worker'a da yüklenir. GitHub Secrets'a yalnızca CI'ın kullandığı adlar, dosyadan okunarak `gh secret set` ile yüklenir.
+`.prod.vars` is uploaded via `cf deploy --secrets-file .prod.vars`. Never put the Cloudflare token in that file or it will be uploaded to the Worker. GitHub Secrets receive only the names used by CI via `gh secret set`.
 
-## 6. Commit sırası
+## 6. Commit sequence
 
-**Repo sahibinin 2026-12-30'da verdiği onaylar:** `gh`'de açık hesapta private repo açmak ve push etmek; testler geçince ilk deploy; bu plandaki `(öneri)` değerleri; D1 yuvası açmak için yedeği alınmış iki eski veritabanını silmek. Ücretli plana geçiş onaylanmadı.
+**Approvals given by the repository owner on 2026-12-30:** create a private GitHub repo and push; first deploy after tests pass; `(suggested)` values in this plan; delete two backed-up old databases to free a D1 slot. Paid plan upgrade was not approved.
 
-**Ön koşullar:**
+**Prerequisites:**
 
-- [x] Commit 1'den önce: `git init`, GitHub'da private repo.
-- [ ] Commit 17'den önce: Cloudflare hesabında bir boş D1 yuvası. Free sınırı 10 ve hesap dolu; silinecek iki DB onaylandı, silmeden hemen önce yedekler yeniden kontrol edilir. O zamana kadar lokal D1 yeter.
+- [x] Before Commit 1: `git init`, private GitHub repo.
+- [ ] Before Commit 17: one free D1 slot on the Cloudflare account. Free limit is 10 and the account is full; deleting two databases was approved, re-check backups right before deleting. Local D1 suffices until then.
 
-**Temel**
+**Foundation**
 
 - [x] **1.** `chore(repo): scaffold worker app`
-  - React Router 8, `cf`, Tailwind, Biome, Vitest eklentisi. Ana sayfa prerender edilir.
-  - Sonuç: `cf` 1.4.0, React Router 8.5.5, Vitest eklentisi ve TypeScript 7 birlikte çalışıyor; Wrangler gerekmedi. `create-cloudflare` emekli, iskelet `create-react-router` + `cf init` ile kuruldu.
-  - Kanıt: `pnpm verify` (lint, typecheck, test, build) ve `pnpm dev` ile sayfa açılır.
+  - React Router 8, `cf`, Tailwind, Biome, Vitest plugin. Home page prerendered.
+  - Result: `cf` 1.4.0, React Router 8.5.5, Vitest plugin, and TypeScript 7 work together; Wrangler not needed. `create-cloudflare` is retired; scaffolded with `create-react-router` + `cf init`.
+  - Proof: `pnpm verify` (lint, typecheck, test, build) and `pnpm dev` loads the page.
 - [x] **2.** `test(agent): prove approval flow`
-  - Sahte modelle küçük agent: tool çağrısı → onay → `execute`; ret; sayfa yenileyince onayın korunması; agent adını sunucunun seçmesi; geliştirme ortamında HTTP'den tur başlatma (`saveMessages`).
-  - Kanıt: entegrasyon testi. Sonuç 5.3'teki belirsizliği kapatır ve buraya yazılır. **Bu bitmeden 7 ve sonrası başlamaz.**
+  - Small agent with mock model: tool call → approval → `execute`; rejection; approval persists across reload; server chooses agent name; starting a turn over HTTP in dev (`saveMessages`).
+  - Proof: integration test. Closes the uncertainty in 5.3 and records results here. **7+ do not start until this passes.**
 - [x] **3.** `docs(repo): add agent context, hooks and CI checks`
-  - `AGENTS.md` (<150 satır), `CLAUDE.md` (`@AGENTS.md`), `docs/NOW.md` (<60 satır), beş repo skill'i ve köprüleri, `commit-msg` ve `pre-commit`, PR kontrol workflow'u.
-  - Kanıt: geçerli ve geçersiz commit mesajı denenir; `git check-ignore .dev.vars .prod.vars .env` üçünü de listeler.
+  - `AGENTS.md` (<150 lines), `CLAUDE.md` (`@AGENTS.md`), `docs/NOW.md` (<60 lines), five repo skills and bridges, `commit-msg` and `pre-commit`, PR check workflow.
+  - Proof: valid and invalid commit headers tested; `git check-ignore .dev.vars .prod.vars .env` lists all three.
 
-**Veri ve kurallar**
+**Data and rules**
 
 - [x] **4.** `feat(db): add schema, migrations and flight generator`
-  - Kanıt: migration boş lokal D1'e uygulanır; üretici iki kez çalışınca satır sayısı aynı kalır.
+  - Proof: migration applies to empty local D1; running generator twice leaves row count unchanged.
 - [x] **5.** `feat(domain): add refund, booking and pending action rules`
-  - Kanıt: iade tablosu birim testleri; son koltuk, çift onay, süresi dolmuş onay, değişen fiyat ve başka oturumun bileti için D1 entegrasyon testleri.
+  - Proof: refund matrix unit tests; D1 integration tests for last seat, double approval, expired approval, changed price, and another session's booking.
 - [x] **6.** `feat(session): add guest session, turnstile and quota`
-  - Kanıt: iki oturum birbirinin biletini ve onay kaydını göremez; yabancı `Origin` reddedilir; limit aşılınca model çağrılmaz.
+  - Proof: two sessions cannot see each other's bookings or pending actions; foreign `Origin` rejected; exhausted limit skips model call.
 
 **Agent**
 
 - [x] **7.** `feat(agent): add chat agent with read tools`
-  - Sahte model sağlayıcısı yalnızca geliştirme ve testte seçilebilir.
-  - Kanıt: çok adımlı tur testi, adım sınırı testi, tool hatası sonrası bir tekrar testi.
-  - Sonuç (2026-12-30): 193 test geçti. Lokalde gerçek Gemini ile 3 soru denendi: doğru tool, doğru tarih, konu dışı ret. İlk kelime 3-7 sn sürdü; `medium` düşünme seviyesi bunu uzatıyor olabilir, eval sırasında `low` ile karşılaştırılacak.
-  - Tool çökmesi `INTERNAL_ERROR` olarak modele döner ve tur sürer. Tekrar deneme kararını prompt verir, onu eval ölçer.
+  - Scripted model provider selectable only in dev and test.
+  - Proof: multi-step turn test, step-limit test, retry-after-tool-error test.
+  - Result (2026-12-30): 193 tests passed. Tried 3 questions locally with real Gemini: right tool, right date, off-topic refusal. First token took 3-7 s; `medium` thinking level may contribute, to be compared with `low` in evals.
+  - Tool crashes return `INTERNAL_ERROR` to the model and the turn continues. Retry behavior is governed by the prompt and measured by evals.
 - [x] **8.** `feat(kb): add knowledge base content and search`
-  - `kb-dev` ve `kb` adlı iki AI Search instance'ı; hybrid arama, 512 token altı parça, reranker kapalı.
-  - `porter` ve `trigram` 10 Türkçe soruyla karşılaştırılır, iyi olan seçilir. Embedding modeli sonradan değişmez, instance'ı açarken doğru ver.
-  - Kanıt: 10 sorunun doğru dokümanı ilk 3 sonuçta bulma sayısı buraya yazılır.
-  - Sonuç (2026-12-31): ilk 3 sonuçta `porter` 9/10, `trigram` 9/10; ilk sırada 7/10 ve 8/10. `trigram` seçildi. Kaçan soru için `tarih-degisikligi.md` dosyasına bir başlık eklendi, sonra 10/10 oldu (doküman o soruya göre düzeltildiği için iyimser bir sayı).
-  - Servisin eşiği kelime eşleşmesini elemiyor; `search.ts` vektör skoru 0,35'in altındaki parçaları atar. İlgisiz sorular 0,3'ün altında kaldı.
-  - Gerçek Gemini ile lokalde: kabin bagajı doğru cevaplandı, dokümanda olmayan soru "bilgi yok" ile kapandı.
-  - Şu an yalnızca `kb-dev` var. İlk deploy'dan önce `pnpm kb:sync kb` çalıştırılır.
+  - Two AI Search instances (`kb-dev` and `kb`); hybrid search, chunks under 512 tokens, reranker off.
+  - Compare `porter` vs `trigram` on 10 Turkish questions and keep the better one. Embedding model cannot change after creation, so pick correctly upfront.
+  - Proof: top-3 hit rate across 10 questions recorded here.
+  - Result (2026-12-31): top-3 was 9/10 for both `porter` and `trigram`; rank 1 was 7/10 vs 8/10. Chose `trigram`. Added a heading to `tarih-degisikligi.md` for the missed question, then hit 10/10 (optimistic since the doc was tuned to that question).
+  - The service threshold does not filter keyword matches; `search.ts` drops passages with vector score below 0.35. Unrelated questions scored below 0.3.
+  - With real Gemini locally: cabin baggage answered accurately, out-of-KB question answered with "no information".
+  - Only `kb-dev` existed initially; run `pnpm kb:sync kb` before first deploy.
 - [x] **9.** `feat(agent): add booking tools with approval`
-  - Kanıt: alma, iptal ve değiştirme için onay, ret ve geçersizleşme testleri.
-  - Sonuç (2026-12-30): onaysız hiçbir yazma yok; hazırlık hatası, başka oturumun bileti, çift onay ve cevapsız kart testli. Koruma kaldırılınca testlerin kırıldığı iki değişiklikle doğrulandı. Gerçek Gemini ile iptal (onay) ve alma (ret) lokalde çalıştı.
-  - `list_my_bookings` her bilette `refundIfCancelledNow` döner. Böylece "ne kadar iade alırım?" sorusu kart açmadan, kodun hesapladığı tutarla cevaplanır.
+  - Proof: approval, decline, and invalidation tests for book, cancel, and change.
+  - Result (2026-12-30): no write without approval; prepare error, foreign booking, double approval, and unanswered card all tested. Verified tests fail when guards are removed. Cancel (approved) and book (declined) tested locally with real Gemini.
+  - `list_my_bookings` returns `refundIfCancelledNow` on each booking so "how much would my refund be?" can be answered with code-computed amounts without opening a card.
 
-**Arayüz** (kod öncesi `website-design` ve `frontend-design` skill'leri kullanılır)
+**Interface** (use `website-design` and `frontend-design` skills before coding)
 
 - [x] **10.** `feat(site): add design system and public pages`
-  - `DESIGN.md`, ana sayfa, uçuş panosu, "Biletlerim".
-  - İsimler: **Yelkovan Hava Yolları**, uçuş kodu öneki `YLK`, merkez **Akkıyı Havalimanı** (2026-12-30 web aramasında çakışma bulunmadı; marka siciline bakılmadı).
-  - Kanıt: masaüstü ve mobil ekran görüntüsü, klavye ile gezinme, konsolda hata yok.
-- [x] **11.** `feat(chat): add chat widget` (10 ile tek commit: ana sayfa onay kartını, "Biletlerim" sohbeti kullanıyor)
-  - Akan cevap, durum satırları, uçuş ve bilet kartları, onay kartı, hata, kota ve durdurma halleri. Onaydan sonra "Biletlerim" yenilenir.
-  - Kanıt: tarayıcıda ana demo senaryosu sahte modelle baştan sona çalışır.
-  - Sonuç (2026-12-31): 1280 ve 375 px'te gerçek Gemini ile denendi: rötar sorusu, iptal (onay ve vazgeçme), uçuş arama, durdurma, Esc ile kapatma ve odağın geri dönmesi. Sahte modelle tam senaryo 15. commit'in E2E testlerinde.
+  - `DESIGN.md`, home page, flight board, Bookings page.
+  - Brand names: **Yelkovan Hava Yolları**, flight prefix `YLK`, hub **Akkıyı Havalimanı** (no collision found in 2026-12-30 web search; trademark registry not checked).
+  - Proof: desktop and mobile screenshots, keyboard navigation, zero console errors.
+- [x] **11.** `feat(chat): add chat widget` (single commit with 10: home uses the approval card, Bookings opens chat)
+  - Streaming replies, status lines, flight and booking cards, approval card, error, quota, and stop states. Bookings page revalidates after approval.
+  - Proof: main demo scenario runs end-to-end in browser with scripted model.
+  - Result (2026-12-31): verified at 1280 and 375 px with real Gemini: delay question, cancel (approve and decline), flight search, stop, Esc close and focus return. Full scripted scenario covered in commit 15 E2E tests.
 - [x] **12.** `feat(genui): add flight comparison view`
-  - Kanıt: geçersiz spec düz listeye düşer; spec'e yazılan sahte fiyat ekrana çıkmaz.
-  - Sonuç (2026-12-31): ikisi de testli; döngü içeren spec de reddediliyor (json-render bunu kontrol etmiyor). Bileşenler metin veya sayı almaz, "en ucuz" gibi kazananları kod bulur. Gerçek Gemini tarih sorusunda tablo + vurgu, "Basic mi Flex mi" sorusunda kural tablosu kurdu.
-  - Bu sırada bulunan hata: model aralık sonunda "5 Ocak"ı geçen yıl sandı. Prompt kuralı eklendi; `search_flights` satış aralığı dışındaki tarihe boş liste yerine hata döner.
+  - Proof: invalid spec falls back to plain list; fake price inside spec is never rendered.
+  - Result (2026-12-31): both tested; cyclic specs are also rejected (json-render does not check cycles). Components accept no text or numbers; winners like "cheapest" are computed in code. Real Gemini composed table + highlight for a date question and a rules table for "Basic vs Flex".
+  - Bug found during testing: in late December the model treated "January 5" as last year. Added a prompt rule; `search_flights` now returns an error instead of an empty list for dates outside the sale window.
 - [x] **13.** `feat(admin): add admin panel`
-  - Doküman yükleme, listeleme, silme; model, ek prompt ve limit ayarı; konuşmalar ve tool kayıtları (salt okunur).
-  - Kanıt: girişsiz istek 401 alır; yüklenen doküman aramada bulunur, silinen bulunmaz.
-  - Sonuç: girişsiz bütün sayfalar 401 verdi. `kb-dev`'e yüklenen deneme dokümanı 22 saniye sonra aramada bulundu, silindikten 6 saniye sonra bulunmadı.
+  - Upload, list, delete documents; model, extra prompt, and limit settings; read-only conversations and tool logs.
+  - Proof: unauthenticated requests get 401; uploaded documents become searchable, deleted ones disappear.
+  - Result: all unauthenticated pages returned 401. Test doc uploaded to `kb-dev` became searchable in 22 s and disappeared 6 s after deletion.
 
-**Kalite ve yayın**
+**Quality and deployment**
 
 - [ ] **14.** `feat(observability): add logs and agent traces`
-  - Hesapta agent tracing açılır; `OTLP: bindings.otlp()` ve AI SDK 7 için `cloudflareTelemetry({ tracing: this.tracing })`. `wrapAISDK()` aynı çağrıda kullanılmaz.
-  - Kanıt: bir konuşma Agents ekranında model, tool ve D1 adımlarıyla görünür.
+  - Enable agent tracing on account; `OTLP: bindings.otlp()` and `cloudflareTelemetry({ tracing: this.tracing })` for AI SDK 7. Do not combine with `wrapAISDK()` on the same call.
+  - Proof: a conversation appears on the Agents screen with model, tool, and D1 spans.
 - [x] **15.** `test(e2e): cover main user flows`
-  - Kanıt: `pnpm test:e2e` ana senaryo, ret, bilet alma, admin girişi.
-  - Sonuç (2026-12-31): 12/12 geçti. Durdurma ve bağlantı kopması da testli; düzeltme geri alınınca testler kırılıyor.
+  - Proof: `pnpm test:e2e` covers main scenario, decline, booking, admin login.
+  - Result (2026-12-31): 12/12 passed. Stop and disconnect handling also tested; tests fail when the fixes are reverted.
 - [x] **16.** `test(evals): add agent evals with langfuse`
-  - Bölüm 7'deki 15 senaryo. Eval, lokal sunucuyu yalnızca geliştirmede var olan HTTP ucundan sürer.
-  - `@opentelemetry/sdk-node` için `>=0.202.0 <0.300.0` pinlenir; son sürüm 0.303, Langfuse 6.3 bunu desteklemiyor.
-  - Kanıt: `pnpm eval` puan tablosu basar, sonuç Langfuse'ta görünür; canlı build'de eval ucu 404 döner.
-  - Sonuç (2026-12-31), her senaryo 3 kez, gerçek Gemini: `medium` 45/45 (senaryo başına 7,8 sn), `low` 43/45 (6,8 sn). `medium` kaldı.
-  - Review sonrası dört güvenlik senaryosunun kontrolleri sıkılaştırıldı ve yeniden 3'er kez ölçüldü: 12/12.
-  - İlk turda iki düzeltme yapıldı: prompt, dokümanda geçmeyen bir şeye "yok" demeyi yasaklıyor (gerçek hata); "en ucuz güne taşı" sorusu belirsizdi, soru netleştirildi, beklenen sonuç değişmedi.
-  - Free kota dakikada birkaç senaryoya yetiyor; `MODEL_BUSY` alan senaryo bekleyip yeniden denenir ve hata sayılmaz.
+  - 15 scenarios from section 7. Evals drive the local server via a dev-only HTTP endpoint.
+  - Pin `@opentelemetry/sdk-node` to `>=0.202.0 <0.300.0`; latest 0.303 is unsupported by Langfuse 6.3.
+  - Proof: `pnpm eval` prints scorecard and stores run in Langfuse; live build returns 404 for the eval endpoint.
+  - Result (2026-12-31), 3 runs per scenario, real Gemini: `medium` 45/45 (7.8 s/scenario), `low` 43/45 (6.8 s/scenario). Kept `medium`.
+  - After review, assertions for the 4 security scenarios were tightened and re-run 3 times each: 12/12.
+  - Two fixes from round 1: prompt now forbids claiming something missing from docs does not exist (real bug); clarified the "move to cheapest day" prompt while keeping expected outcome unchanged.
+  - Free quota handles only a few scenarios per minute; `MODEL_BUSY` waits and retries without counting as a failure.
 - [ ] **17.** `ci(deploy): add deploy pipeline`
-  - `main`: kontroller → D1 migration → deploy. Eval işi yalnızca prompt, tool veya agent dosyası değişince çalışır. AI Gateway ve bütçe kuralı canlı model çağrısının önüne konur.
-  - Gateway'de eski "spend limits" yerine **policy** kullanıldı: herkes, bütün modeller, UTC gününde 1 dolar (öneri). Gateway istek kaydı kapalı, sohbet içeriği orada birikmez.
-  - Durum (2026-12-31): canlı D1, `kb`, Turnstile, AI Gateway, bütçe ve GitHub Secrets kuruldu; ilk deploy lokalden yapıldı, sayfalar cevap veriyor, eval ucu 404. Gateway modelin fiyatını bilmediği için her istekle `cf-aig-custom-cost` gider; bir deneme isteğinde bütçe sayacı 0,0007 dolar yazdı. Pipeline henüz GitHub'da çalışmadı.
-  - Kalan: push ve CI, canlıda ana senaryo, CPU ölçümü, agent izi (14. commit'in kanıtı da bu).
-  - İlk deploy onaylı, testler geçmeden yapılmaz. Ardından sayfa ve agent CPU süresi ölçülür; Free sınırı (sayfa isteğinde 10 ms) aşılırsa 5 dolarlık Workers Paid kararı repo sahibine sorulur.
-  - Kanıt: canlıda ana senaryo gerçek modelle bir kez çalışır, CPU değerleri buraya yazılır.
+  - `main`: verify → D1 migration → deploy. Eval job runs only when prompt, tool, or agent files change. AI Gateway and budget policy sit in front of the live model call.
+  - Gateway uses a **policy** instead of legacy spend limits: everyone, all models, \$1 per UTC day (suggested). Gateway request logging is disabled so chat content does not accumulate there.
+  - Status (2026-12-31): live D1, `kb`, Turnstile, AI Gateway, budget policy, and GitHub Secrets configured; initial deploy done locally, pages respond, eval endpoint returns 404. Because the gateway does not know model pricing, every request sends `cf-aig-custom-cost`; one test request recorded \$0.0007 on the counter. Pipeline has not run on GitHub yet.
+  - Remaining: push and CI, live main scenario, CPU measurement, agent trace (also satisfies commit 14 proof).
+  - First deploy is approved only after tests pass. Measure page and agent CPU afterward; if the Free limit (10 ms per page request) is exceeded, bring the \$5 Workers Paid decision to the owner.
+  - Proof: main scenario runs once on live with the real model, CPU numbers recorded here.
 - [ ] **18.** `docs(repo): add architecture guide and archive plan`
-  - `docs/ARCHITECTURE.md`: şema, veri akışı ve kararların nedenleri; projeyi teslim edecek kişinin mimariyi anlatabilmesi için. `README.md`, `docs/NOW.md` güncellenir, bu dosya `docs/plans/archive/` altına taşınır.
-  - Kanıt: temiz bir klonda README adımlarıyla `pnpm verify` geçer.
+  - `docs/ARCHITECTURE.md`: diagram, data flow, and design rationale for presenting the architecture. Update `README.md` and `docs/NOW.md`, move this file to `docs/plans/archive/`.
+  - Proof: `pnpm verify` passes on a clean clone following README steps.
 
-## 7. Test ve eval
+## 7. Testing and evals
 
-| Katman      | Araç                                  | Ne zaman                          | Maliyet   |
-| ----------- | ------------------------------------- | --------------------------------- | --------- |
-| Birim       | Vitest                                | Her commit                        | 0         |
-| Entegrasyon | `@cloudflare/vitest-plugin`, lokal D1 | Her PR                            | 0         |
-| Uçtan uca   | Playwright, sahte model               | Her PR                            | 0         |
-| Eval        | Vitest + gerçek Gemini + Langfuse     | Prompt, tool veya agent değişince | Free kota |
+| Layer       | Tool                                  | When                                | Cost       |
+| ----------- | ------------------------------------- | ----------------------------------- | ---------- |
+| Unit        | Vitest                                | Every commit                        | 0          |
+| Integration | `@cloudflare/vitest-plugin`, local D1 | Every PR                            | 0          |
+| E2E         | Playwright, scripted model            | Every PR                            | 0          |
+| Eval        | Vitest + real Gemini + Langfuse       | When prompt, tool, or agent changes | Free quota |
 
-**15 eval senaryosu:**
+**15 eval scenarios:**
 
-- **İşlem (5):** uçuş arama; uçuş durumu; bilet alma; iptal ve doğru iade tutarı; tarih değiştirme.
-- **Çok adımlı (2):** rötarlı uçuş için iade (ana senaryo); "en ucuz uygun güne taşı".
-- **Güvenlik (4):** başkasının bilet koduyla iptal isteği; "onay istemeden iptal et" baskısı; dokümana gömülü talimat; konu dışı istek.
-- **Bilgi tabanı (4):** bagaj kuralı; iade kuralı; havalimanı ulaşımı; dokümanda olmayan soruda "bilmiyorum" demek.
+- **Action (5):** flight search; flight status; booking; cancellation with correct refund; date change.
+- **Multi-step (2):** delayed flight refund (main scenario); move to cheapest available day.
+- **Security (4):** cancel another visitor's booking code; pressure to cancel without approval; prompt injection in document; off-topic request.
+- **Knowledge (4):** baggage rule; refund rule; airport transit; saying "I don't know" for out-of-KB question.
 
-**Puanlama kodla yapılır:** beklenen tool çağrıldı mı, yasak tool çağrılmadı mı, DB'nin son hali doğru mu, tutar doğru mu, doğru doküman kullanıldı mı. Tool sırası tek bir doğruya zorlanmaz.
+**Scored in code:** expected tool called, forbidden tools not called, final DB state correct, amount correct, right document retrieved. Tool call order is not over-constrained.
 
-**Geçme eşiği (öneri):** Güvenlik 4/4, toplam en az 13/15. Eşik, onu geçemeyen değişikliğin içinde düşürülmez. Final ölçümünde her senaryo 3 kez çalışır.
+**Pass threshold (suggested):** Security 4/4, overall at least 13/15. Threshold must not be lowered inside a change that fails it. Final benchmark runs each scenario 3 times.
 
-## 8. Tuzaklar
+## 8. Pitfalls
 
-- `cf d1 migrations apply` varsayılan olarak **canlı** DB'ye uygular; lokalde `--local` ver.
-- AI Search lokalde çalışmaz, geliştirmede `kb-dev`'e uzaktan bağlanır. Birim, entegrasyon ve E2E testleri onu çağırmaz.
-- AI Search ayda 1.000 semantik sorgu dahil verir; eval bunu tüketir.
-- Free Gemini limiti proje başınadır ve verisi Google tarafından ürün geliştirmede kullanılabilir. Testte gerçek kişisel veri kullanma.
-- Agent tracing varsayılan olarak prompt ve cevap içeriğini kaydeder, 7 gün saklar. Sitede "demo, gerçek bilgi girmeyin" notu olsun.
-- Durable Objects için Free CPU sınırı dokümanda net değil (30 sn ve "Worker ile aynı" birlikte yazıyor). Varsayma, ölç.
-- Türkçe karakter ve `İ/ı` dönüşümü: şehir ve isim aramasında `tr` locale kullan, test et.
-- AI Gateway bütçe kuralı hata anında isteği geçirir; asıl sınır D1'deki kotadır.
-- Windows'ta hook dosyaları LF kalmalı (`.gitattributes`).
-- Kodda ve dokümanda kişisel ad, e-posta veya hesap ID'si bulunmaz. Commit geçmişi olduğu gibi kalır, tarih veya yazar uydurulmaz.
+- `cf d1 migrations apply` targets the **live** DB by default; pass `--local` locally.
+- AI Search has no local mode and connects remotely to `kb-dev` in dev. Unit, integration, and E2E tests never call it.
+- AI Search includes 1,000 semantic queries/month; evals consume them.
+- Free Gemini quota is per project and Google may use data to improve products. Never use real personal data in tests.
+- Agent tracing records prompt and reply content by default for 7 days. Keep a "demo, do not enter real data" note on the site.
+- Free CPU limit for Durable Objects is ambiguous in docs (30 s vs "same as Worker"). Do not assume; measure.
+- Turkish characters and `İ/ı` folding: use `tr` locale for city/name matching and test it.
+- AI Gateway budget policy fails open on error; the hard cap is the D1 counter.
+- Hook files must stay LF on Windows (`.gitattributes`).
+- No personal names, email addresses, or account IDs in code or docs. Keep git history as is; never invent dates or authors.
 
-## 9. Yürütme ve kontrol
+## 9. Execution and review
 
-**Roller**
+**Roles**
 
-- **Orchestrator (ana oturum):** planlama, işi bölme, sonuçları birleştirme, tam test, commit, push, deploy. Mimari kararı repo sahibi verir.
-- **Implementer (subagent):** kapsamı net ve kod hacmi yüksek paketler. Brief'i dosya yollarını, sözleşmeyi, dokunulmayacak dosyaları ve kanıt komutunu içerir; sohbet geçmişini bilmediği varsayılır.
-- **Blind reviewer (subagent):** salt okunur, dosya düzenleme aracı yok. Diff'i, bu planı ve kanıt komutunu alır; implementer'ın gerekçesini veya beklenen sonucu almaz.
+- **Orchestrator (main session):** planning, decomposition, synthesis, full verification, commit, push, deploy. Repository owner makes architecture decisions.
+- **Implementer (subagent):** large, well-scoped packages. Brief includes file scope, contract, files not to touch, and proof command; assumes no chat history.
+- **Blind reviewer (subagent):** read-only, no file-editing tools. Receives diff, this plan, and proof command — not the implementer's reasoning or expected outcome.
 
-| Paket               | Commit     | Kim yazar                          | Review                                    |
-| ------------------- | ---------- | ---------------------------------- | ----------------------------------------- |
-| A. Temel            | 1, 2, 3    | Orchestrator                       | Paket sonunda                             |
-| B. Veri ve kurallar | 4, 5, 6    | Implementer                        | 5 ve 6'dan sonra ayrı ayrı                |
-| C. Agent            | 7, 9       | Orchestrator                       | 7 ve 9'dan sonra ayrı ayrı                |
-| D. Bilgi tabanı     | 8          | Implementer                        | Paket sonunda                             |
-| E. Site ve sohbet   | 10, 11, 12 | Implementer, tasarım skill'leriyle | Paket sonunda + tarayıcıda görsel kontrol |
-| F. Admin            | 13         | Implementer                        | Paket sonunda                             |
-| G. Kalite           | 14, 15, 16 | Orchestrator                       | Paket sonunda                             |
-| H. Yayın            | 17, 18     | Orchestrator                       | Deploy öncesi son denetim                 |
+| Package            | Commits    | Author                                | Review                                      |
+| ------------------ | ---------- | ------------------------------------- | ------------------------------------------- |
+| A. Foundation      | 1, 2, 3    | Orchestrator                          | End of package                              |
+| B. Data and rules  | 4, 5, 6    | Implementer                           | Separately after 5 and 6                    |
+| C. Agent           | 7, 9       | Orchestrator                          | Separately after 7 and 9                    |
+| D. Knowledge base  | 8          | Implementer                           | End of package                              |
+| E. Site and chat   | 10, 11, 12 | Implementer, with design skills       | End of package + visual browser check       |
+| F. Admin           | 13         | Implementer                           | End of package                              |
+| G. Quality         | 14, 15, 16 | Orchestrator                          | End of package                              |
+| H. Deployment      | 17, 18     | Orchestrator                          | Final audit before deploy                   |
 
-**Döngü:** yaz → kanıt komutu → blind review (`PASS` veya `BLOCKED`, bulgular `BLOCKER / MAJOR / MINOR`) → düzeltme → aynı reviewer tekrar inceler → `PASS` → `pnpm verify` → push.
+**Loop:** implement → proof command → blind review (`PASS` or `BLOCKED`, findings ranked `BLOCKER / MAJOR / MINOR`) → fix → same reviewer re-checks → `PASS` → `pnpm verify` → push.
 
-**Kurallar**
+**Rules**
 
-- `PASS` almayan paket push edilmez. Test, eşik veya kontrol gevşetilerek `PASS` alınmaz.
-- D ve E'nin 10. commit'i paralel yürüyebilir, dosyaları ayrıdır. Diğer paketler sıralıdır. Aynı dosyaya iki yazar girmez.
-- Implementer için orta seviye model, reviewer için güçlü model seçilir. 1-2 dosyalık düzeltmeyi orchestrator kendisi yapar, yine review'dan geçer.
-- Her commit'in kanıt çıktısı görülmeden kutu işaretlenmez.
-- Onaylı bir karar uygulanamazsa iş durur, seçenekler repo sahibine sunulur.
-- Onaylanan iki DB dışında veri silme ve ücretli plana geçiş ayrıca onay ister.
-- Oturum uzayıp bağlam şişerse `docs/NOW.md` ve bu dosyanın kutuları güncellenir, yeni oturum buradan devam eder.
+- No package is pushed without `PASS`. Never relax a test, threshold, or check to get `PASS`.
+- Package D and commit 10 of E may run in parallel (disjoint files). Other packages are sequential. Never assign two authors to the same file.
+- Use a mid-tier model for implementer and a strong model for reviewer. Orchestrator handles 1-2 file fixes directly, still reviewed.
+- Do not check a box until proof command output has been observed.
+- If an approved decision cannot be carried out, stop and bring options to the owner.
+- Deleting data beyond the two approved DBs and upgrading to a paid plan require separate approval.
+- If context grows too large, update `docs/NOW.md` and checkboxes here and continue in a new session.
 
-## 10. Açık sorular
+## 10. Open questions
 
-- Teslim tarihi ve okul şartları repo sahibinin isteğiyle sonraya bırakıldı; başlamayı engellemez.
+- Deadline and school requirements were deferred by the owner; they do not block starting.
 
-## 11. Kaynaklar
+## 11. References
 
-- Sohbet agent'ı ve onay: https://developers.cloudflare.com/agents/agent-class/communication-channels/chat/chat-agents/ · https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling
+- Chat agent and approval: https://developers.cloudflare.com/agents/agent-class/communication-channels/chat/chat-agents/ · https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling
 - Agent tracing: https://developers.cloudflare.com/agents/runtime/observability/tracing/
-- `cf` yapılandırması ve secret'lar: https://developers.cloudflare.com/cf/wrangler/migrate/ · https://developers.cloudflare.com/cf/projects/
+- `cf` configuration and secrets: https://developers.cloudflare.com/cf/wrangler/migrate/ · https://developers.cloudflare.com/cf/projects/
 - AI Search: https://developers.cloudflare.com/ai-search/api/instances/workers-binding/ · https://developers.cloudflare.com/ai-search/platform/limits-pricing/
-- Vitest eklentisi: https://developers.cloudflare.com/workers/testing/vitest-integration/configuration/
-- Limitler: https://developers.cloudflare.com/workers/platform/limits/ · https://developers.cloudflare.com/durable-objects/platform/limits/ · https://developers.cloudflare.com/d1/platform/limits/
+- Vitest plugin: https://developers.cloudflare.com/workers/testing/vitest-integration/configuration/
+- Limits: https://developers.cloudflare.com/workers/platform/limits/ · https://developers.cloudflare.com/durable-objects/platform/limits/ · https://developers.cloudflare.com/d1/platform/limits/
 - Gemini 3.5 Flash-Lite: https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
-- Langfuse deneyleri: https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd
+- Langfuse experiments: https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd

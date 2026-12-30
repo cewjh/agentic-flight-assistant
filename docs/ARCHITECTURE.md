@@ -1,24 +1,24 @@
-# Mimari
+# Architecture
 
-Tek kurgusal havayolunun tanıtım sitesi ve içindeki sohbet asistanı. Bütün bilet işlemleri sohbetten yapılır; site vitrindir. Bu dosya sistemin nasıl çalıştığını ve neden böyle kurulduğunu anlatır. Çalışma kuralları [`AGENTS.md`](../AGENTS.md), görsel kurallar [`DESIGN.md`](../DESIGN.md) dosyasındadır.
+A showcase website for a single fictional airline with an embedded chat assistant. All booking operations happen through chat; the website itself is a showcase. This document explains how the system works and why it is built this way. Working rules live in [`AGENTS.md`](../AGENTS.md); visual rules live in [`DESIGN.md`](../DESIGN.md).
 
-## Genel görünüm
+## Overview
 
 ```mermaid
 flowchart LR
-  B[Tarayıcı<br/>site + sohbet paneli]
+  B[Browser<br/>site + chat panel]
   subgraph CF[Cloudflare]
-    W[Worker<br/>sayfalar, oturum, admin]
-    A[FlightAgent<br/>Durable Object, oturum başına bir tane]
-    D[(D1<br/>uçuş, bilet, onay kaydı)]
-    K[(AI Search<br/>bilgi tabanı)]
-    G[AI Gateway<br/>günlük bütçe]
-    O[Loglar ve agent izleri]
+    W[Worker<br/>pages, session, admin]
+    A[FlightAgent<br/>Durable Object, one per session]
+    D[(D1<br/>flights, bookings, pending actions)]
+    K[(AI Search<br/>knowledge base)]
+    G[AI Gateway<br/>daily budget]
+    O[Logs and agent traces]
   end
   M[Gemini]
   B -- HTTP --> W
   B -- WebSocket --> W
-  W -- cookie'den oturum --> A
+  W -- session from cookie --> A
   W --> D
   A -- tool --> D
   A -- tool --> K
@@ -26,110 +26,110 @@ flowchart LR
   A --> O
 ```
 
-Hepsi tek TypeScript paketi ve tek Worker'dır. Site, API ve agent aynı tipleri paylaşır, tek komutla yayınlanır.
+Everything is a single TypeScript package and a single Worker. The site, API, and agent share types and deploy with one command.
 
-| Klasör            | İçinde ne var                                                                  |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `app/`            | Sayfalar, sohbet paneli, admin paneli (React Router 8)                         |
-| `server/agent/`   | Agent sınıfı, prompt, tool'lar, model bağlantısı                               |
-| `server/domain/`  | İş kuralları: uçuş, bilet, iade, onay kaydı. AI SDK'yı ve arayüzü tanımaz      |
-| `server/session/` | Misafir oturumu, Turnstile, mesaj sınırı, günlük bakım işi                     |
-| `server/kb/`      | Bilgi tabanı araması ve doküman yönetimi                                       |
-| `server/genui/`   | Karşılaştırma ekranının izinli bileşenleri                                     |
-| `kb/`             | Bilgi tabanının kaynak dokümanları                                             |
-| `evals/`          | Gerçek modelle çalışan 15 senaryo                                              |
+| Folder            | Contents                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `app/`            | Pages, chat panel, admin panel (React Router 8)                                    |
+| `server/agent/`   | Agent class, system prompt, tools, model connection                                |
+| `server/domain/`  | Business rules: flights, bookings, refunds, pending actions (no AI SDK or UI)      |
+| `server/session/` | Guest sessions, Turnstile, message quota, daily maintenance job                    |
+| `server/kb/`      | Knowledge base search and document management                                      |
+| `server/genui/`   | Allowed components for the flight comparison view                                  |
+| `kb/`             | Source documents for the knowledge base (Turkish content)                          |
+| `evals/`          | 15 scenarios run against the real model                                            |
 
-## Agent nasıl çalışır
+## How the agent works
 
-Sistemde tek agent vardır. Akış kodda yazmaz: hangi tool'u, hangi sırayla, kaç kez çağıracağına ve ne zaman duracağına LLM karar verir. Kod yalnızca sınır koyar: bir turda en fazla 10 adım, son adımda zorunlu cevap.
+There is a single agent. Control flow is not hardcoded: the LLM decides which tool to call, in what order, how many times, and when to stop. Code only sets boundaries: at most 10 steps per turn, with a forced text answer on the final step.
 
-| Tool                 | Tür    | Ne yapar                                                    |
-| -------------------- | ------ | ----------------------------------------------------------- |
-| `search_flights`     | Okuma  | Tarih ve rotaya göre uçuş arar                              |
-| `get_flight_status`  | Okuma  | Rötar ve iptal durumunu verir                               |
-| `list_my_bookings`   | Okuma  | Oturumun biletlerini ve şu an alınabilecek iadeyi verir     |
-| `search_knowledge`   | Okuma  | Bilgi tabanında arar                                        |
-| `show_comparison`    | Ekran  | Karşılaştırma ekranını kurar, işlem yapmaz                  |
-| `book_flight`        | Yazma  | Bilet alır, onay ister                                      |
-| `cancel_booking`     | Yazma  | Bileti iptal eder, onay ister                               |
-| `change_booking_date`| Yazma  | Bileti başka uçuşa taşır, onay ister                        |
+| Tool                  | Type  | Purpose                                                           |
+| --------------------- | ----- | ----------------------------------------------------------------- |
+| `search_flights`      | Read  | Searches bookable flights by date and route                       |
+| `get_flight_status`   | Read  | Returns delay and cancellation status                             |
+| `list_my_bookings`    | Read  | Lists the session's bookings and exact refund if cancelled now    |
+| `search_knowledge`    | Read  | Searches the knowledge base                                       |
+| `show_comparison`     | View  | Composes a comparison layout without performing any write         |
+| `book_flight`         | Write | Books a flight after user approval                                |
+| `cancel_booking`      | Write | Cancels a booking after user approval                             |
+| `change_booking_date` | Write | Moves a booking to another flight after user approval             |
 
-**Neden tek agent?** Sekiz tool için orchestrator ve alt agent'lar her mesaja fazladan model çağrısı ekler, karşılığında doğruluk kazandırmaz.
+**Why a single agent?** For eight tools, an orchestrator and sub-agents would add extra model calls to every message without improving accuracy.
 
-**Hata olunca:** Tool'lar beklenen hatalarda `{ ok: false, code, message, retryable }` döner; agent nedenini okuyup başka yol dener. Model çağrısı geçici hatada kendiliğinden tekrarlanır. Yazma işlemleri hiçbir zaman kendiliğinden tekrarlanmaz.
+**Error handling:** On expected failures, tools return `{ ok: false, code, message, retryable }`; the agent reads the reason and tries another approach. Transient model call failures are retried automatically. Write operations are never retried automatically.
 
-## Onaylı yazma
+## Human-in-the-loop writes
 
-LLM tek başına bilet alamaz, değiştiremez veya iptal edemez.
+The LLM cannot book, change, or cancel a ticket on its own.
 
 ```mermaid
 sequenceDiagram
-  participant K as Kullanıcı
+  participant U as User
   participant A as Agent
-  participant S as Kod
+  participant S as Code
   participant D as D1
-  K->>A: "Biletimi iptal et"
-  A->>S: cancel_booking(bilet kodu)
-  S->>D: Sahiplik ve kural kontrolü, tutarı hesapla
-  S->>D: Bekleyen işlem kaydı (10 dakika geçerli)
-  S-->>K: Onay kartı (tutarlar kayıttan)
-  K->>S: Onayla
-  S->>D: Kaydı tekrar kontrol et, tek işlemde yaz
-  S-->>A: Sonuç
-  A-->>K: Cevap
+  U->>A: "Cancel my booking"
+  A->>S: cancel_booking(booking code)
+  S->>D: Check ownership and rules, calculate amounts
+  S->>D: Store pending action (valid for 10 minutes)
+  S-->>U: Approval card (amounts from DB record)
+  U->>S: Approve
+  S->>D: Recheck record, commit in a single batch
+  S-->>A: Result
+  A-->>U: Reply
 ```
 
-- **Kartı LLM yazmaz.** Karttaki tutar ve uçuş bekleyen işlem kaydından gelir. Model yanlış bir şey söylese bile kullanıcı doğru tutarı görür.
-- **Onaydan sonra kod yeniden bakar.** O arada koltuk bittiyse, uçuş iptal olduysa, fiyat veya iade tutarı değiştiyse işlem yapılmaz, agent yeni seçenek sunar.
-- **Çift tıklama tek işlem yapar.** Her onay kaydı bir kez işlenir.
-- **Sohbete "evet" yazmak onay değildir.** Yalnızca karttaki buton sayılır.
+- **The LLM does not write the card.** Amounts and flight details on the card come directly from the pending action record in D1. Even if the model says something wrong, the user sees the exact database values.
+- **Code rechecks after approval.** If seats sold out, the flight was cancelled, or the price/refund changed in the meantime, the commit is aborted and the agent offers new options.
+- **Double-clicking performs one write.** Each pending action record is processed at most once.
+- **Typing "yes" in chat is not approval.** Only clicking the button on the card counts.
 
-**Para hesabı kodda:** İade, ücret ve süre sayılarının tek kaynağı `server/domain/policy.ts` dosyasıdır. LLM'ler bu hesabı çoğunlukla doğru yapar, ama "çoğunlukla" bir iade tutarı için yetmez.
+**Money math in code:** `server/domain/policy.ts` is the single source of truth for refund, fee, and deadline numbers. LLMs usually get arithmetic right, but "usually" is not good enough for refund amounts.
 
-## Bilgi tabanı
+## Knowledge base
 
-`kb/` altındaki dokümanlar AI Search'e yüklenir; servis onları parçalar ve `bge-m3` modeliyle vektöre çevirir. Arama vektör ve kelime eşleşmesini birlikte kullanır. Vektör skoru 0,35'in altında kalan parçalar atılır; agent dokümanda bulamadığı şeyi uydurmak yerine bilmediğini söyler.
+Documents under `kb/` are uploaded to AI Search, which chunks them and embeds them with `bge-m3`. Retrieval combines vector and keyword matching. Passages with a vector score below 0.35 are dropped so the agent says it does not know rather than fabricating answers.
 
-İki kopya vardır: canlı site `kb`, geliştirme ve eval `kb-dev` kullanır. Admin panelinden yüklenen dokümanlar canlıda `kb`'ye gider.
+There are two instances: live uses `kb`, development and evals use `kb-dev`. Documents uploaded via the admin panel go to `kb` in production.
 
-## Kimlik ve güvenlik
+## Identity and security
 
-- **Misafir oturumu:** Sohbet ilk açıldığında Turnstile (Cloudflare'in bot kontrolü) geçilir ve HttpOnly cookie ile oturum açılır. Oturuma üç örnek bilet verilir.
-- **Kimlik cookie'den gelir.** Tool'larda oturum veya kullanıcı alanı yoktur, bu yüzden model başkasının biletini isteyemez.
-- **Prompt injection:** Dokümandaki veya mesajdaki bir talimat en fazla yanlış bir cevap yazdırabilir veya bir onay kartı açtırabilir. Yazma yine kullanıcının butonuna bağlıdır.
-- **Maliyet sınırı üç katman:** oturum başına günde 40 mesaj, site genelinde 300 mesaj, AI Gateway'de günlük bütçe. Gateway bütçesi hata anında isteği geçirir, asıl sınır D1'deki sayaçtır.
-- **Admin:** Tek şifre, imzalı cookie, adres başına deneme sınırı.
-- **Saklama:** 7 gün kullanılmayan oturum, biletleri ve sohbetiyle birlikte silinir.
+- **Guest session:** When the chat opens for the first time, Turnstile (Cloudflare bot protection) is verified and a session is created via an `HttpOnly` cookie with three sample bookings.
+- **Identity comes from the cookie.** Tool schemas have no session or user ID field, so the model cannot request another user's bookings.
+- **Prompt injection:** Malicious instructions inside documents or messages can at most produce a wrong text reply or open an approval card. Writes still require clicking the card button.
+- **Three-layer cost control:** 40 messages/day per session, 300 messages/day site-wide, and a daily budget policy in AI Gateway. Because the gateway policy fails open on error, the D1 counter is the hard limit.
+- **Admin:** Single shared password, signed cookie, per-address rate limiting.
+- **Retention:** Sessions unused for 7 days are deleted together with their bookings and conversation history.
 
-## Arayüz üretimi (GenUI)
+## Generative UI (GenUI)
 
-Uçuş, bilet ve onay kartları hazır React bileşenleridir. LLM yalnızca karşılaştırma ekranının düzenini seçer. Bunu json-render ile izinli bileşen listesinden yapar ve fiyat veya saat yazamaz; değerler uçuş kimliğinden, "en ucuz" gibi sonuçlar koddan gelir. Geçersiz bir düzen gelirse ekran düz listeye döner.
+Flight, booking, and approval cards are standard React components. The LLM only chooses the layout of the comparison screen using `json-render` from an allow-listed catalog. It cannot write prices or times; values are hydrated from flight IDs, and winners like "cheapest" are computed in code. Invalid specs fall back to a plain list.
 
-## Test ve eval
+## Testing and evals
 
-| Katman      | Neyi ölçer                                             | Model        |
+| Layer       | What it measures                                       | Model        |
 | ----------- | ------------------------------------------------------ | ------------ |
-| Birim       | İade, süre, fiyat ve tarih kuralları                   | Yok          |
-| Entegrasyon | Onay akışı, sahiplik, son koltuk, kota                 | Senaryolu    |
-| Sözleşme    | Kullanılan SDK'ların onay davranışı                    | Senaryolu    |
-| Uçtan uca   | Tarayıcıda ana akışlar                                 | Senaryolu    |
-| Eval        | Agent'ın kararları: doğru tool, doğru sonuç, güvenlik  | Gerçek model |
+| Unit        | Refund, cutoff, price, and date rules                  | None         |
+| Integration | Approval flow, ownership, last seat, quota             | Scripted     |
+| Contract    | Approval behavior of the SDKs we depend on             | Scripted     |
+| End-to-end  | Main browser flows                                     | Scripted     |
+| Eval        | Agent decisions: right tools, right outcome, security  | Real model   |
 
-Eval'i LLM değil kod puanlar: veritabanının son hali, çağrılan tool'lar ve tutar kontrol edilir. Sonuçlar Langfuse'ta saklanır.
+Evals are scored by code rather than an LLM: final database state, called tools, and monetary amounts are asserted directly. Results are stored in Langfuse.
 
-**Düşünme seviyesi ölçümü (2026-12-31, her senaryo 3 kez):**
+**Thinking level benchmark (2026-12-31, 3 runs per scenario):**
 
-| Seviye   | Doğru | Senaryo başına süre |
-| -------- | ----- | ------------------- |
-| `medium` | 45/45 | 7,8 sn              |
-| `low`    | 43/45 | 6,8 sn              |
+| Level    | Passed | Time per scenario |
+| -------- | ------ | ----------------- |
+| `medium` | 45/45  | 7.8 s             |
+| `low`    | 43/45  | 6.8 s             |
 
-`low` bir kez yanlış uçuşa taşıdı, bir kez de dokümanda olmayan bilgi için bilmediğini söylemedi. Bu yüzden `medium` kullanılıyor.
+`low` moved a booking to the wrong flight once and failed to admit missing knowledge once. Therefore `medium` is used.
 
-Bu ölçümden sonra dört güvenlik senaryosunun kontrolleri sıkılaştırıldı ve `medium` ile yeniden 3'er kez ölçüldü: 12/12.
+After this measurement, assertions for the four security scenarios were tightened and re-run 3 times each with `medium`: 12/12.
 
-## Yayın
+## Deployment
 
-`main` dalına her push'ta GitHub Actions kontrolleri çalıştırır, ardından veritabanı migration'ını uygular, siteyi yayınlar ve bilgi tabanını eşitler. Agent'ı etkileyen değişikliklerde eval ayrıca çalışır; sonucu bildirir, yayını durdurmaz.
+Every push to `main` triggers GitHub Actions to run verification, apply database migrations, deploy the Worker, and sync the knowledge base. Changes affecting the agent also trigger the eval workflow; it reports results without blocking deployment.
 
-Sitenin şifreleri Cloudflare'de durur. GitHub'da yalnızca yayın yetkisi ve eval anahtarları vardır.
+Production secrets are stored in Cloudflare. GitHub only holds deploy credentials and eval keys.

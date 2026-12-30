@@ -1,35 +1,35 @@
-# NOW: şu anki durum
+# NOW: Current Status
 
-- **Son güncelleme:** 2026-12-31
-- **Aşama:** Kod bitti, site ilk kez canlıya alındı. Canlı doğrulama ve kapanış kaldı.
-- **Plan:** [`flight-assistant-mvp.md`](./plans/active/flight-assistant-mvp.md), açık maddeler 14, 17 ve 18.
+- **Last updated:** 2026-12-31
+- **Stage:** Implementation complete; site deployed to production for the first time. Live verification and closeout remain.
+- **Plan:** [`flight-assistant-mvp.md`](./plans/active/flight-assistant-mvp.md), open items 14, 17, and 18.
 
-## Durum
+## Status
 
-- `main` lokalde `origin/main`'in ilerisinde, **push edilmedi**. Push otomatik olarak canlıya deploy eder ve eval'i başlatır.
-- Son doğrulanan sürüm `eafc543`: `pnpm verify` 317 test, E2E 12/12, iki reviewer `PASS`. Canlıdaki sürüm de bu.
-- Sonraki küçük düzeltme (Turnstile kutusu beklerken ziyaretçiye söyleyen metin) canlıda değil. Kendi E2E testi geçti; tam `verify`, tam E2E ve review yapılmadı.
-- Canlı ana senaryo denenmedi: Turnstile gerçek kişi onayı istedi, kutuyu bir insan işaretlemeli.
-- Canlı uçuş panosu boş. Uçuşlar ilk ziyaretçi oturumuyla veya her gece 00:10'daki işle oluşur.
+- Local `main` is ahead of `origin/main` and **has not been pushed**. Pushing automatically deploys to production and starts the eval workflow.
+- Last verified commit is `eafc543`: `pnpm verify` 317 tests, E2E 12/12, two reviewers `PASS`. This is also the version currently live.
+- A follow-up small fix (telling visitors when the Turnstile checkbox waits for them) is not live yet. Its own E2E test passed; full `verify`, full E2E, and review have not run yet.
+- The live main scenario has not been run yet: Turnstile asked for human verification, so a human must tick the checkbox.
+- The live flight board is empty. Flights are generated on the first visitor session or by the daily job at 00:10 Istanbul time.
 
-## Sırada
+## Next steps
 
-1. `pnpm verify` ve `pnpm test:e2e`, ardından `main`'i push et; CI, deploy ve eval sonucuna bak.
-2. Repo sahibi canlı sitede sohbeti açıp kutuyu işaretler. Sonra ana senaryo bir kez çalıştırılır: rötar sorusu, iptal, onay, "Biletlerim".
-3. Bütçe sayacının siteden gelen istekte arttığını, agent izinin göründüğünü kontrol et; sayfa ve agent CPU süresini ölç (Free sınırı sayfa isteğinde 10 ms). Sonuçları plana yaz.
-4. Planı arşivle, bu dosyayı güncelle.
+1. Run `pnpm verify` and `pnpm test:e2e`, then push `main`; check CI, deploy, and eval results.
+2. Repository owner opens chat on the live site and completes Turnstile. Then run the main scenario once: delay question, cancel, approve, "Bookings" page.
+3. Confirm the budget counter increments on a live request and agent traces appear; measure page and agent CPU time (Free plan limit is 10 ms per page request). Record results in the plan.
+4. Archive the plan and update this file.
 
-## Kesin kararlar
+## Locked decisions
 
-- Tek agent, AI SDK 7 + Cloudflare Agents SDK, `gemini-3.5-flash-lite`, düşünme seviyesi `medium` (45/45; `low` 43/45).
-- Yazma işlemleri kullanıcı onayı ve sunucudaki bekleyen işlem kaydıyla yapılır.
-- D1 + Drizzle, AI Search, GitHub Actions, `cf` CLI. Langfuse yalnızca eval için.
-- Ücretli plana geçiş onaylanmadı.
+- Single agent, AI SDK 7 + Cloudflare Agents SDK, `gemini-3.5-flash-lite`, thinking level `medium` (45/45; `low` was 43/45).
+- Writes require user approval and a server-side pending action record.
+- D1 + Drizzle, AI Search, GitHub Actions, `cf` CLI. Langfuse is used for evals only.
+- Upgrading to a paid plan has not been approved.
 
-## Açık sorular (repo sahibine)
+## Open questions (for the repository owner)
 
-- Havayolunun iptal ettiği uçuşta tarih değişikliği hâlâ Basic'te 300 TL alıyor ve 2 saat sınırına takılıyor. Öneri: ücretsiz olsun.
-- Günlük model bütçesi 1 dolar seçildi (öneri). Uygun mu?
-- Canlı adres Cloudflare hesabının alt alan adını, yani kullanıcı adını içeriyor. Bu kalsın mı?
-- `kb/` içindeki uydurma kurallar (bagaj, check-in, hamilelik, çocuk, evcil hayvan) gözden geçirilmeli.
-- Teslim tarihi ve okul şartları sonraya bırakıldı.
+- Date change on an airline-cancelled flight still charges 300 TL for Basic and hits the 2-hour cutoff. Recommendation: make it free.
+- Daily model budget was set to \$1 (suggestion). Is that acceptable?
+- The live URL includes the Cloudflare account subdomain (username). Should that stay as is?
+- Fictional rules inside `kb/` (baggage, check-in, pregnancy, children, pets) should be reviewed.
+- Deadline and school requirements were deferred.

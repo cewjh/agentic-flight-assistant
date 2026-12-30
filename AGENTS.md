@@ -26,7 +26,7 @@ A demo website of one fictional airline with a tool-using chat agent. Every book
 - **`agents`, `@cloudflare/ai-chat` and `@json-render/*` are pre-1.0:** pin exact versions. `tests/contract/` pins the approval behaviour we depend on; run it after every upgrade of these or of `ai`.
 - **pnpm rejects packages published less than 24 hours ago**, and CI fails on them. Pick an older version; do not relax the rule or add exclusions.
 - Money is an integer in kuruş. Time is stored in UTC and shown in `Europe/Istanbul`. Use the `tr` locale for case-insensitive matching.
-- User-facing text is Turkish. Code, comments and commit messages are English.
+- User-facing UI, chat, and knowledge base content is Turkish. All code, routes, CSS tokens, engineering docs, eval code/logs, and commit messages are English.
 
 ## 3. Planning
 
