@@ -279,6 +279,8 @@ Günlük cron `flight_schedules`'tan bugünden 30 gün sonrasına kadar eksik u�
 - [ ] **17.** `ci(deploy): add deploy pipeline`
   - `main`: kontroller → D1 migration → deploy. Eval işi yalnızca prompt, tool veya agent dosyası değişince çalışır. AI Gateway ve bütçe kuralı canlı model çağrısının önüne konur.
   - Gateway'de eski "spend limits" yerine **policy** kullanıldı: herkes, bütün modeller, UTC gününde 1 dolar (öneri). Gateway istek kaydı kapalı, sohbet içeriği orada birikmez.
+  - Durum (2026-12-31): canlı D1, `kb`, Turnstile, AI Gateway, bütçe ve GitHub Secrets kuruldu; ilk deploy lokalden yapıldı, sayfalar cevap veriyor, eval ucu 404. Gateway modelin fiyatını bilmediği için her istekle `cf-aig-custom-cost` gider; bir deneme isteğinde bütçe sayacı 0,0007 dolar yazdı. Pipeline henüz GitHub'da çalışmadı.
+  - Kalan: push ve CI, canlıda ana senaryo, CPU ölçümü, agent izi (14. commit'in kanıtı da bu).
   - İlk deploy onaylı, testler geçmeden yapılmaz. Ardından sayfa ve agent CPU süresi ölçülür; Free sınırı (sayfa isteğinde 10 ms) aşılırsa 5 dolarlık Workers Paid kararı repo sahibine sorulur.
   - Kanıt: canlıda ana senaryo gerçek modelle bir kez çalışır, CPU değerleri buraya yazılır.
 - [ ] **18.** `docs(repo): add architecture guide and archive plan`
