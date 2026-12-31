@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { useEffect, useRef } from "react";
 import { Form, useNavigation, useRevalidator } from "react-router";
 import { requireAdmin } from "../../../server/admin/auth.ts";
+import { createDb } from "../../../server/db/client.ts";
+import { createDbCatalogStore } from "../../../server/kb/catalog.ts";
 import {
   ACCEPTED,
   deleteDocument,
@@ -10,14 +12,19 @@ import {
   MAX_FILE_BYTES,
   uploadDocument,
 } from "../../../server/kb/documents.ts";
+import { createDocumentSummarizer } from "../../../server/kb/summarize.ts";
 import { logError } from "../../../server/log.ts";
 import type { Route } from "./+types/documents";
 import { buttonClass, Table } from "./parts.tsx";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
+  const catalog = createDbCatalogStore(createDb(env.DB));
   try {
-    return { documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE)), accepted: ACCEPTED };
+    return {
+      documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE), catalog),
+      accepted: ACCEPTED,
+    };
   } catch (error) {
     logError("documents not listed", error);
     return { documents: null, accepted: ACCEPTED };
@@ -32,19 +39,27 @@ export async function action({ request }: Route.ActionArgs) {
   }
   const form = await request.formData();
   const store = env.AI_SEARCH.get(KB_INSTANCE);
+  const catalog = createDbCatalogStore(createDb(env.DB));
   try {
     const id = form.get("delete");
     if (typeof id === "string") {
-      const result = await deleteDocument(store, id);
+      const result = await deleteDocument(store, catalog, id);
       return result.ok
         ? { ok: true, message: "Doküman silindi. Aramadan çıkması bir dakikayı bulabilir." }
         : { ok: false, message: "Depodan gelen dokümanlar buradan silinemez." };
     }
     const file = form.get("file");
-    const result = file instanceof File ? await uploadDocument(store, file) : undefined;
-    return result?.ok
-      ? { ok: true, message: `${result.data.name} yüklendi, şimdi işleniyor.` }
-      : { ok: false, message: "Dosya yüklenmedi. Boş olmayan, en fazla 2 MB bir dosya seçin." };
+    const result =
+      file instanceof File
+        ? await uploadDocument(store, catalog, file, createDocumentSummarizer(env))
+        : undefined;
+    if (result?.ok) {
+      return { ok: true, message: `${result.data.name} yüklendi, şimdi işleniyor.` };
+    }
+    if (result && result.code === "SUMMARY_FAILED") {
+      return { ok: false, message: "Doküman özeti oluşturulamadı. Lütfen tekrar deneyin." };
+    }
+    return { ok: false, message: "Dosya yüklenmedi. Boş olmayan, en fazla 2 MB bir dosya seçin." };
   } catch (error) {
     logError("document change failed", error);
     return { ok: false, message: "Bilgi tabanına ulaşılamadı. Tekrar deneyin." };
@@ -117,10 +132,11 @@ export default function Documents({ loaderData, actionData }: Route.ComponentPro
       {documents === null ? (
         <p className="mt-4 text-danger">Bilgi tabanına ulaşılamadı. Sayfayı yenileyin.</p>
       ) : (
-        <Table head={["Başlık", "Dosya", "Durum", ""]}>
+        <Table head={["Başlık", "Özet", "Dosya", "Durum", ""]}>
           {documents.map((document) => (
             <tr key={document.id}>
               <td className="font-semibold">{document.title}</td>
+              <td className="max-w-[42ch] text-sm text-muted">{document.summary || "—"}</td>
               <td>{document.name}</td>
               <td className={STATUS[document.status][1]}>{STATUS[document.status][0]}</td>
               <td>

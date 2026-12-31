@@ -20,7 +20,7 @@
     "test:unit": "vitest run --project unit",
     "test:e2e": "playwright test",
     "eval": "vitest run --config evals/vitest.config.ts",
-    "kb:sync": "node --env-file-if-exists=.env scripts/kb-sync.ts",
+    "kb:sync": "node --env-file-if-exists=.env --env-file-if-exists=.dev.vars scripts/kb-sync.ts",
     "kb:check": "node --env-file=.env scripts/kb-check.ts",
     "prepare": "git config core.hooksPath .githooks || true",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"

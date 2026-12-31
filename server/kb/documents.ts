@@ -1,6 +1,9 @@
 // The documents of the knowledge base, for the admin panel.
 import { fail, ok, type Result } from "../domain/result.ts";
+import { logError } from "../log.ts";
+import { type CatalogStatus, type CatalogStore, sha256Short } from "./catalog.ts";
 import { REPO_PREFIX } from "./search.ts";
+import type { DocumentSummarizer } from "./summarize.ts";
 
 /** Development has its own copy, so a changed document can be tried out first. */
 export const KB_INSTANCE = import.meta.env.PROD ? "kb" : "kb-dev";
@@ -38,41 +41,85 @@ export type DocumentView = {
   id: string;
   name: string;
   title: string;
-  status: "ready" | "indexing" | "failed";
+  summary: string;
+  status: CatalogStatus;
   /** Comes from kb/ in the repository, and the next sync would bring it back. */
   fromRepo: boolean;
 };
 
 const isFromRepo = (key: string) => key.startsWith(REPO_PREFIX);
 
-function toView({ id, key, status, metadata }: Item): DocumentView {
+function mapStatus(status: string): CatalogStatus {
+  if (status === "completed") return "ready";
+  if (status === "error" || status === "skipped") return "failed";
+  return "indexing";
+}
+
+function toView({ id, key, status, metadata }: Item, summary: string): DocumentView {
   const fromRepo = isFromRepo(key);
   const name = fromRepo ? key.slice(REPO_PREFIX.length) : key;
   return {
     id,
     name,
     title: typeof metadata?.title === "string" ? metadata.title : name,
-    status:
-      status === "completed"
-        ? "ready"
-        : status === "error" || status === "skipped"
-          ? "failed"
-          : "indexing",
+    summary,
+    status: mapStatus(status),
     fromRepo,
   };
 }
 
-/** Uploads first, then the ones from the repository. */
-export async function listDocuments(store: DocumentStore): Promise<DocumentView[]> {
+async function listAllItems(store: DocumentStore): Promise<Item[]> {
   const items: Item[] = [];
   for (let page = 1; ; page++) {
     const { result } = await store.items.list({ page, per_page: PAGE_SIZE });
     items.push(...result);
     if (result.length < PAGE_SIZE) break;
   }
+  return items;
+}
+
+/** Uploads first, then the ones from the repository. Syncs live statuses into D1. */
+export async function listDocuments(
+  store: DocumentStore,
+  catalog: CatalogStore,
+  now = Date.now(),
+): Promise<DocumentView[]> {
+  await catalog.ensureRepo(now);
+  const [items, records] = await Promise.all([listAllItems(store), catalog.listAll()]);
+  const stored = new Map(records.map((row) => [row.key, row]));
+
+  for (const item of items) {
+    const row = stored.get(item.key);
+    const status = mapStatus(item.status);
+    if (row && (row.aiSearchId !== item.id || row.status !== status)) {
+      await catalog.syncStatus(item.key, item.id, status, now);
+    }
+  }
+
   return items
-    .map(toView)
+    .map((item) => toView(item, stored.get(item.key)?.summary ?? ""))
     .sort((a, b) => Number(a.fromRepo) - Number(b.fromRepo) || a.name.localeCompare(b.name, "tr"));
+}
+
+/** Refreshes `aiSearchId` and `status` for documents that are still marked `indexing` in D1. */
+export async function syncIndexingStatuses(
+  store: DocumentStore,
+  catalog: CatalogStore,
+  now = Date.now(),
+): Promise<void> {
+  const [items, records] = await Promise.all([listAllItems(store), catalog.listAll()]);
+  const indexing = new Map(
+    records.filter((row) => row.status === "indexing").map((r) => [r.key, r]),
+  );
+  if (indexing.size === 0) return;
+  for (const item of items) {
+    const row = indexing.get(item.key);
+    if (!row) continue;
+    const status = mapStatus(item.status);
+    if (row.aiSearchId !== item.id || row.status !== status) {
+      await catalog.syncStatus(item.key, item.id, status, now);
+    }
+  }
 }
 
 /** "Yaz Tarifesi (2027).PDF" → "yaz-tarifesi-2027.pdf" */
@@ -90,30 +137,79 @@ export function documentName(fileName: string): string | undefined {
   return plain ? `${plain}.${extension.toLowerCase()}` : undefined;
 }
 
-/** A file with the same name replaces the earlier one. */
+/**
+ * A file with the same name replaces the earlier one. Summarization runs once per distinct
+ * content hash; if summarizing fails, nothing is uploaded or stored (Decision 1B).
+ */
 export async function uploadDocument(
   store: DocumentStore,
+  catalog: CatalogStore,
   file: File,
-): Promise<Result<{ id: string; name: string }>> {
+  summarize: DocumentSummarizer,
+  now = Date.now(),
+): Promise<Result<{ id: string; name: string; title: string; summary: string }>> {
   const name = documentName(file.name);
   if (!name) return fail("INVALID_INPUT", `Only ${ACCEPTED.join(", ")} files can be added.`);
   if (file.size === 0) return fail("INVALID_INPUT", "The file is empty.");
   if (file.size > MAX_FILE_BYTES) return fail("INVALID_INPUT", "The file is larger than 2 MB.");
-  const isPdf = name.endsWith(".pdf");
-  const heading = isPdf ? undefined : /^#\s+(.+)$/m.exec(await file.text())?.[1]?.trim();
-  const title = (heading ?? file.name.replace(/\.[^.]+$/, "")).slice(0, 120);
-  const type = TYPES[name.slice(name.lastIndexOf(".") + 1)];
-  const content = new Blob([await file.arrayBuffer()], { type });
+
+  const type = TYPES[name.slice(name.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const contentHash = await sha256Short(bytes);
+
+  const existing = await catalog.getByKey(name);
+  let title: string;
+  let summary: string;
+  if (existing && existing.contentHash === contentHash) {
+    title = existing.title;
+    summary = existing.summary;
+  } else {
+    try {
+      const generated = await summarize({ name, mimeType: type, bytes });
+      title = generated.title;
+      summary = generated.summary;
+    } catch (error) {
+      logError("document summarize failed", error, { name });
+      return fail(
+        "SUMMARY_FAILED",
+        "Could not generate a summary for this document. Please try again.",
+        { retryable: true },
+      );
+    }
+  }
+
+  const content = new Blob([bytes], { type });
   const { id } = await store.items.upload(name, content, { metadata: { title } });
-  return ok({ id, name });
+  try {
+    await catalog.upsert({
+      key: name,
+      aiSearchId: id,
+      title,
+      summary,
+      contentHash,
+      source: "upload",
+      status: "indexing",
+      updatedAt: now,
+    });
+  } catch (error) {
+    await store.items.delete(id).catch(() => {});
+    throw error;
+  }
+  return ok({ id, name, title, summary });
 }
 
-export async function deleteDocument(store: DocumentStore, id: string): Promise<Result<null>> {
+export async function deleteDocument(
+  store: DocumentStore,
+  catalog: CatalogStore,
+  id: string,
+): Promise<Result<null>> {
   // Looked up again: the ID comes from the browser.
   const item = await store.items.get(id).info();
   if (isFromRepo(item.key)) {
     return fail("INVALID_INPUT", "This document belongs to the repository. Remove it from kb/.");
   }
+  // Remove from D1 first so the agent catalog stops referencing it immediately.
+  await catalog.deleteByKeyOrAiSearchId(item.key, id);
   await store.items.delete(id);
   return ok(null);
 }

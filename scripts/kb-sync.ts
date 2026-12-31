@@ -1,11 +1,16 @@
-// Brings an AI Search instance in line with kb/*.md. Usage: pnpm kb:sync <kb-dev|kb>
+// Brings an AI Search instance and kb/manifest.json in line with kb/*.md.
+// Usage: pnpm kb:sync <kb-dev|kb>
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createGoogle } from "@ai-sdk/google";
+import type { ManifestEntry } from "../server/kb/catalog.ts";
 import { REPO_PREFIX } from "../server/kb/search.ts";
+import { summarizeDocument } from "../server/kb/summarize.ts";
 import { ApiError, api, type Item, listItems } from "./kb-api.ts";
 
 const INSTANCES = ["kb-dev", "kb"];
 const KB_DIR = new URL("../kb/", import.meta.url);
+const MANIFEST_PATH = new URL("../kb/manifest.json", import.meta.url);
 
 // The embedding model cannot change once the instance exists.
 const SETTINGS = {
@@ -48,6 +53,12 @@ async function ensureInstance(name: string): Promise<string> {
   }
 }
 
+function readManifest(): Map<string, ManifestEntry> {
+  if (!existsSync(MANIFEST_PATH)) return new Map();
+  const entries = JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as ManifestEntry[];
+  return new Map(entries.map((entry) => [entry.key, entry]));
+}
+
 function localDocuments() {
   return readdirSync(KB_DIR)
     .filter((file) => file.endsWith(".md"))
@@ -61,10 +72,56 @@ function localDocuments() {
     });
 }
 
-async function upload(name: string, doc: ReturnType<typeof localDocuments>[number]) {
+async function syncManifest(
+  documents: ReturnType<typeof localDocuments>,
+): Promise<Map<string, ManifestEntry>> {
+  const existing = readManifest();
+  const next: ManifestEntry[] = [];
+  let changed = false;
+
+  for (const doc of documents) {
+    const saved = existing.get(doc.key);
+    if (saved && saved.contentHash === doc.hash) {
+      next.push(saved);
+      continue;
+    }
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error(
+        `GEMINI_API_KEY is required to summarize changed document ${doc.key}. Run pnpm kb:sync locally and commit kb/manifest.json.`,
+      );
+    }
+    const model = createGoogle({ apiKey })("gemini-3.5-flash-lite");
+    const generated = await summarizeDocument(model, {
+      name: doc.key.slice(REPO_PREFIX.length),
+      mimeType: "text/markdown",
+      bytes: new TextEncoder().encode(doc.content),
+    });
+    next.push({
+      key: doc.key,
+      title: generated.title,
+      summary: generated.summary,
+      contentHash: doc.hash,
+    });
+    changed = true;
+  }
+
+  const wanted = new Set(documents.map((doc) => doc.key));
+  for (const key of existing.keys()) {
+    if (!wanted.has(key)) changed = true;
+  }
+
+  next.sort((a, b) => a.key.localeCompare(b.key));
+  if (changed) {
+    writeFileSync(MANIFEST_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  }
+  return new Map(next.map((entry) => [entry.key, entry]));
+}
+
+async function upload(name: string, doc: ReturnType<typeof localDocuments>[number], title: string) {
   const form = new FormData();
   form.set("file", new Blob([doc.content], { type: "text/markdown" }), doc.key);
-  form.set("metadata", JSON.stringify({ title: doc.title, hash: doc.hash }));
+  form.set("metadata", JSON.stringify({ title, hash: doc.hash }));
   return await api<Item>(`/${name}/items`, { method: "POST", body: form });
 }
 
@@ -90,6 +147,7 @@ if (!name || !INSTANCES.includes(name)) {
 
 const state = await ensureInstance(name);
 const documents = localDocuments();
+const manifest = await syncManifest(documents);
 // An earlier run may have stopped while indexing: settle that before comparing.
 const unfinished = (await listItems(name)).filter(busy);
 await waitForIndexing(
@@ -104,7 +162,10 @@ const changed = documents.filter((doc) => {
   return item?.status !== "completed" || item.metadata?.hash !== doc.hash;
 });
 const uploaded: string[] = [];
-for (const doc of changed) uploaded.push((await upload(name, doc)).id);
+for (const doc of changed) {
+  const title = manifest.get(doc.key)?.title ?? doc.title;
+  uploaded.push((await upload(name, doc, title)).id);
+}
 
 const wanted = new Set(documents.map((doc) => doc.key));
 const stale = before.filter((item) => item.key.startsWith(REPO_PREFIX) && !wanted.has(item.key));
