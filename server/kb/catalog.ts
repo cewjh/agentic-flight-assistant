@@ -57,8 +57,7 @@ export async function ensureRepoCatalog(db: Db, now: number): Promise<void> {
       !row ||
       row.contentHash !== entry.contentHash ||
       row.title !== entry.title ||
-      row.summary !== entry.summary ||
-      row.status !== "ready"
+      row.summary !== entry.summary
     );
   });
 
@@ -66,6 +65,9 @@ export async function ensureRepoCatalog(db: Db, now: number): Promise<void> {
 
   const writes = toUpsert.map((entry) => {
     const current = byKey.get(entry.key);
+    // Keep live indexing/failed status when only metadata changed on the same contentHash.
+    const nextStatus: CatalogStatus =
+      current && current.contentHash === entry.contentHash ? current.status : "ready";
     return db
       .insert(kbDocuments)
       .values({
@@ -75,7 +77,7 @@ export async function ensureRepoCatalog(db: Db, now: number): Promise<void> {
         summary: entry.summary,
         contentHash: entry.contentHash,
         source: "repo",
-        status: "ready",
+        status: nextStatus,
         updatedAt: now,
       })
       .onConflictDoUpdate({
@@ -85,7 +87,7 @@ export async function ensureRepoCatalog(db: Db, now: number): Promise<void> {
           summary: entry.summary,
           contentHash: entry.contentHash,
           source: "repo",
-          status: "ready",
+          status: nextStatus,
           updatedAt: now,
         },
       });

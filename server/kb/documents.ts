@@ -3,7 +3,7 @@ import { fail, ok, type Result } from "../domain/result.ts";
 import { logError } from "../log.ts";
 import { type CatalogStatus, type CatalogStore, sha256Short } from "./catalog.ts";
 import { REPO_PREFIX } from "./search.ts";
-import type { DocumentSummarizer } from "./summarize.ts";
+import { type DocumentSummarizer, SUMMARY_MAX, sanitizeField, TITLE_MAX } from "./summarize.ts";
 
 /** Development has its own copy, so a changed document can be tried out first. */
 export const KB_INSTANCE = import.meta.env.PROD ? "kb" : "kb-dev";
@@ -90,8 +90,13 @@ export async function listDocuments(
 
   for (const item of items) {
     const row = stored.get(item.key);
+    if (!row) continue;
+    // Never let a lagging items.list entry revert a newer replacement upload's aiSearchId.
+    if (row.status === "indexing" && row.aiSearchId !== null && row.aiSearchId !== item.id) {
+      continue;
+    }
     const status = mapStatus(item.status);
-    if (row && (row.aiSearchId !== item.id || row.status !== status)) {
+    if (row.aiSearchId !== item.id || row.status !== status) {
       await catalog.syncStatus(item.key, item.id, status, now);
     }
   }
@@ -101,24 +106,43 @@ export async function listDocuments(
     .sort((a, b) => Number(a.fromRepo) - Number(b.fromRepo) || a.name.localeCompare(b.name, "tr"));
 }
 
-/** Refreshes `aiSearchId` and `status` for documents that are still marked `indexing` in D1. */
+const SYNC_TIMEOUT_MS = 2_000;
+
+/**
+ * Refreshes `status` by querying each `indexing` document directly by `aiSearchId` so list lag
+ * cannot revert a replacement upload, bounded by a short timeout so chat turns never stall.
+ */
 export async function syncIndexingStatuses(
   store: DocumentStore,
   catalog: CatalogStore,
   now = Date.now(),
+  timeoutMs = SYNC_TIMEOUT_MS,
 ): Promise<void> {
-  const [items, records] = await Promise.all([listAllItems(store), catalog.listAll()]);
-  const indexing = new Map(
-    records.filter((row) => row.status === "indexing").map((r) => [r.key, r]),
+  const indexing = (await catalog.listAll()).filter(
+    (row): row is typeof row & { aiSearchId: string } =>
+      row.status === "indexing" && row.aiSearchId !== null,
   );
-  if (indexing.size === 0) return;
-  for (const item of items) {
-    const row = indexing.get(item.key);
-    if (!row) continue;
-    const status = mapStatus(item.status);
-    if (row.aiSearchId !== item.id || row.status !== status) {
-      await catalog.syncStatus(item.key, item.id, status, now);
-    }
+  if (indexing.length === 0) return;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Indexing status sync timed out")), timeoutMs);
+    });
+    await Promise.race([
+      Promise.allSettled(
+        indexing.map(async (row) => {
+          const item = await store.items.get(row.aiSearchId).info();
+          const status = mapStatus(item.status);
+          if (status !== row.status) {
+            await catalog.syncStatus(row.key, row.aiSearchId, status, now);
+          }
+        }),
+      ),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -166,8 +190,10 @@ export async function uploadDocument(
   } else {
     try {
       const generated = await summarize({ name, mimeType: type, bytes });
-      title = generated.title;
-      summary = generated.summary;
+      title = sanitizeField(generated.title, TITLE_MAX);
+      summary = sanitizeField(generated.summary, SUMMARY_MAX);
+      if (!summary) throw new Error("Empty document summary");
+      if (!title) title = sanitizeField(name.replace(/\.[^.]+$/, ""), TITLE_MAX) || name;
     } catch (error) {
       logError("document summarize failed", error, { name });
       return fail(

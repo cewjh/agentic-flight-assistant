@@ -111,7 +111,7 @@ async function syncManifest(
     if (!wanted.has(key)) changed = true;
   }
 
-  next.sort((a, b) => a.key.localeCompare(b.key));
+  next.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   if (changed) {
     writeFileSync(MANIFEST_PATH, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   }

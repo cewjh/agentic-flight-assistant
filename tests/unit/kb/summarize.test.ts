@@ -4,7 +4,9 @@ import { MockLanguageModelV4 } from "ai/test";
 import { expect, test } from "vitest";
 import manifest from "../../../kb/manifest.json" with { type: "json" };
 import {
+  createDocumentSummarizer,
   fallbackSummary,
+  MAX_TEXT_CHARS,
   SUMMARY_MAX,
   sanitizeField,
   summarizeDocument,
@@ -69,7 +71,42 @@ test("sends PDF bytes as a native application/pdf file part", async () => {
   const userMsg = captured?.prompt.find((m) => m.role === "user");
   const filePart =
     userMsg?.role === "user" ? userMsg.content.find((part) => part.type === "file") : undefined;
-  expect(filePart).toMatchObject({ type: "file", mediaType: "application/pdf" });
+  expect(filePart).toMatchObject({
+    type: "file",
+    mediaType: "application/pdf",
+    data: { type: "data", data: pdfBytes },
+  });
+});
+
+test("truncates text inputs at MAX_TEXT_CHARS and falls back to filename stem on empty title", async () => {
+  let captured: CallOptions | undefined;
+  const model = mockModel({ title: "<>", summary: "Uzun metin özeti." }, (opts) => {
+    captured = opts;
+  });
+  const longText = "x".repeat(MAX_TEXT_CHARS + 500);
+  const result = await summarizeDocument(model, {
+    name: "uzun-belge.txt",
+    mimeType: "text/plain",
+    bytes: new TextEncoder().encode(longText),
+  });
+  expect(result).toEqual({ title: "uzun belge", summary: "Uzun metin özeti." });
+  const userMsg = captured?.prompt.find((m) => m.role === "user");
+  const textPart =
+    userMsg?.role === "user" ? userMsg.content.find((part) => part.type === "text") : undefined;
+  const sent = textPart && "text" in textPart ? textPart.text : "";
+  expect(sent.length).toBeLessThan(MAX_TEXT_CHARS + 100);
+  expect(sent).not.toContain("x".repeat(MAX_TEXT_CHARS + 1));
+});
+
+test("createDocumentSummarizer uses fallbackSummary in test mode", async () => {
+  const summarize = createDocumentSummarizer({ GEMINI_API_KEY: "", AI: {} as Ai });
+  expect(
+    await summarize({
+      name: "duyuru.txt",
+      mimeType: "text/plain",
+      bytes: new TextEncoder().encode("Uçuş saatleri güncellendi.\n\nDetaylar yakında."),
+    }),
+  ).toEqual({ title: "duyuru", summary: "Uçuş saatleri güncellendi." });
 });
 
 test("throws when the model returns an empty summary", async () => {
@@ -91,6 +128,14 @@ test("fallbackSummary handles markdown, plain text and PDF", () => {
       bytes: new TextEncoder().encode("# Yolcu salonu\n\nÜst katta yer alır."),
     }),
   ).toEqual({ title: "Yolcu salonu", summary: "Üst katta yer alır." });
+
+  expect(
+    fallbackSummary({
+      name: "notlar.txt",
+      mimeType: "text/plain",
+      bytes: new TextEncoder().encode("Kısa bir duyuru metni.\n\nİkinci paragraf."),
+    }),
+  ).toEqual({ title: "notlar", summary: "Kısa bir duyuru metni." });
 
   expect(
     fallbackSummary({

@@ -9,21 +9,32 @@ import type { Model } from "../settings.ts";
 import { isDailyQuotaError } from "./errors.ts";
 
 /** The SDK retries every 429, but a used-up daily quota is not back a few seconds later. */
+function rethrowIfDailyQuota(error: unknown): never {
+  if (!APICallError.isInstance(error) || !isDailyQuotaError(error)) throw error;
+  const { message, url, requestBodyValues, statusCode, responseBody } = error;
+  throw new APICallError({
+    message,
+    url,
+    requestBodyValues,
+    statusCode,
+    responseBody,
+    isRetryable: false,
+  });
+}
+
 const noRetryOnDailyQuota: LanguageModelMiddleware = {
+  wrapGenerate: async ({ doGenerate }) => {
+    try {
+      return await doGenerate();
+    } catch (error) {
+      rethrowIfDailyQuota(error);
+    }
+  },
   wrapStream: async ({ doStream }) => {
     try {
       return await doStream();
     } catch (error) {
-      if (!APICallError.isInstance(error) || !isDailyQuotaError(error)) throw error;
-      const { message, url, requestBodyValues, statusCode, responseBody } = error;
-      throw new APICallError({
-        message,
-        url,
-        requestBodyValues,
-        statusCode,
-        responseBody,
-        isRetryable: false,
-      });
+      rethrowIfDailyQuota(error);
     }
   },
 };

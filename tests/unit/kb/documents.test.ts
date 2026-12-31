@@ -6,6 +6,7 @@ import {
   documentName,
   listDocuments,
   MAX_FILE_BYTES,
+  syncIndexingStatuses,
   uploadDocument,
 } from "../../../server/kb/documents.ts";
 import type { DocumentSummarizer } from "../../../server/kb/summarize.ts";
@@ -186,4 +187,142 @@ test("deletes uploads from catalog before AI Search, and never deletes repositor
   expect(order).toEqual(["catalog:salon.md", "aiSearch:id1"]);
   expect(rows.has("salon.md")).toBe(false);
   expect(items.map((item) => item.key)).toEqual(["repo--bagaj.md"]);
+});
+
+test("listDocuments does not let a lagging list entry revert an indexing replacement upload", async () => {
+  const { store } = fakeStore(["yaz.md"]);
+  const { catalog, rows } = fakeCatalog();
+  rows.set("yaz.md", {
+    key: "yaz.md",
+    aiSearchId: "id-new",
+    title: "Yaz v2",
+    summary: "Yeni sürüm.",
+    contentHash: "h2",
+    source: "upload",
+    status: "indexing",
+    updatedAt: 50,
+  });
+  await listDocuments(store, catalog, 60);
+  expect(rows.get("yaz.md")).toMatchObject({ aiSearchId: "id-new", status: "indexing" });
+});
+
+test("syncIndexingStatuses queries by aiSearchId, ignores other items and times out", async () => {
+  const items = new Map([
+    ["id-new", { id: "id-new", key: "yaz.md", status: "completed" }],
+    ["id-err", { id: "id-err", key: "bozuk.md", status: "error" }],
+  ]);
+  const list = vi.fn(async () => ({
+    result: [{ id: "id-old", key: "yaz.md", status: "completed" }],
+  }));
+  const store: DocumentStore = {
+    items: {
+      list,
+      upload: async () => ({ id: "unused" }),
+      get: (id) => ({
+        info: async () => {
+          const item = items.get(id);
+          if (!item) throw new Error("missing");
+          return item;
+        },
+      }),
+      delete: async () => {},
+    },
+  };
+  const { catalog, rows } = fakeCatalog();
+  rows.set("yaz.md", {
+    key: "yaz.md",
+    aiSearchId: "id-new",
+    title: "Yaz",
+    summary: "Özet.",
+    contentHash: "h1",
+    source: "upload",
+    status: "indexing",
+    updatedAt: 1,
+  });
+  rows.set("bozuk.md", {
+    key: "bozuk.md",
+    aiSearchId: "id-err",
+    title: "Bozuk",
+    summary: "Özet.",
+    contentHash: "h2",
+    source: "upload",
+    status: "indexing",
+    updatedAt: 1,
+  });
+  await syncIndexingStatuses(store, catalog, 99);
+  expect(list).not.toHaveBeenCalled();
+  expect(rows.get("yaz.md")).toMatchObject({
+    aiSearchId: "id-new",
+    status: "ready",
+    updatedAt: 99,
+  });
+  expect(rows.get("bozuk.md")).toMatchObject({
+    aiSearchId: "id-err",
+    status: "failed",
+    updatedAt: 99,
+  });
+
+  // Timeout cleanly when AI Search stalls.
+  vi.useFakeTimers();
+  rows.set("yavas.md", {
+    key: "yavas.md",
+    aiSearchId: "id-slow",
+    title: "Yavaş",
+    summary: "Özet.",
+    contentHash: "h3",
+    source: "upload",
+    status: "indexing",
+    updatedAt: 1,
+  });
+  const slowStore: DocumentStore = {
+    items: {
+      list,
+      upload: async () => ({ id: "unused" }),
+      get: () => ({ info: () => new Promise(() => {}) }),
+      delete: async () => {},
+    },
+  };
+  const pending = syncIndexingStatuses(slowStore, catalog, 100, 50);
+  const assertion = expect(pending).rejects.toThrow("timed out");
+  await vi.advanceTimersByTimeAsync(50);
+  await assertion;
+  vi.useRealTimers();
+});
+
+test("re-uploading changed content re-summarizes, keeps old row on failure, and rolls back on upsert error", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { store, uploads, order } = fakeStore();
+  const { catalog, rows } = fakeCatalog(order);
+  const okSummarize = vi.fn<DocumentSummarizer>(async () => ({
+    title: "<b>İlk</b>",
+    summary: "<script>İlk özet.</script>",
+  }));
+
+  expect(
+    await uploadDocument(store, catalog, new File(["v1"], "plan.md"), okSummarize, 1),
+  ).toMatchObject({ ok: true, data: { title: "bİlk/b", summary: "scriptİlk özet./script" } });
+  expect(rows.get("plan.md")?.summary).toBe("scriptİlk özet./script");
+
+  const failSummarize = vi.fn<DocumentSummarizer>(async () => {
+    throw new Error("model down");
+  });
+  expect(
+    await uploadDocument(store, catalog, new File(["v2"], "plan.md"), failSummarize, 2),
+  ).toMatchObject({ ok: false, code: "SUMMARY_FAILED", retryable: true });
+  expect(failSummarize).toHaveBeenCalledTimes(1);
+  expect(uploads).toHaveLength(1);
+  expect(rows.get("plan.md")?.summary).toBe("scriptİlk özet./script");
+
+  // If catalog.upsert throws after AI Search upload, roll back the uploaded AI Search item.
+  const failingCatalog: CatalogStore = {
+    ...catalog,
+    upsert: async () => {
+      throw new Error("d1 write failed");
+    },
+  };
+  await expect(
+    uploadDocument(store, failingCatalog, new File(["v3"], "plan.md"), okSummarize, 3),
+  ).rejects.toThrow("d1 write failed");
+  expect(order).toContain("aiSearch:new");
+  vi.restoreAllMocks();
 });

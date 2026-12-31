@@ -9,17 +9,33 @@ const destinations = AIRPORTS.filter(({ code }) => code !== HUB)
   .map(({ city, code }) => `${city} (${code})`)
   .join(", ");
 
+function cleanCatalogLine(text: string): string {
+  let out = "";
+  for (const ch of text.replace(/[<>]/g, "")) {
+    const code = ch.charCodeAt(0);
+    out += code <= 0x1f || code === 0x7f ? " " : ch;
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
 /**
  * Ordered from most static to most volatile so Gemini prefix caching stays intact across turns:
  * 1. Core rules, 2. Ready knowledge catalog, 3. Admin notes, 4. Per-minute timestamp (`Now:`).
  */
 export function systemPrompt(now: number, extra = "", catalog: CatalogEntry[] = []): string {
+  const catalogLines = catalog
+    .map(({ title, summary }) => {
+      const t = cleanCatalogLine(title);
+      const s = cleanCatalogLine(summary);
+      return t && s ? `- ${t}: ${s}` : "";
+    })
+    .filter(Boolean);
   const catalogBlock =
-    catalog.length > 0
+    catalogLines.length > 0
       ? `
 
 <knowledge_catalog>
-${catalog.map(({ title, summary }) => `- ${title}: ${summary}`).join("\n")}
+${catalogLines.join("\n")}
 </knowledge_catalog>`
       : "";
   const extraBlock = extra

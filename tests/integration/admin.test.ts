@@ -12,6 +12,13 @@ import {
   sessions,
   toolEvents,
 } from "../../server/db/schema.ts";
+import { createDbCatalogStore, ensureRepoCatalog } from "../../server/kb/catalog.ts";
+import {
+  type DocumentStore,
+  deleteDocument,
+  listDocuments,
+  uploadDocument,
+} from "../../server/kb/documents.ts";
 import { startNewConversation } from "../../server/session/conversations.ts";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "../../server/settings.ts";
 import { ask, ORIGIN } from "./chat.ts";
@@ -269,6 +276,93 @@ describe("dynamic knowledge catalog", () => {
     await db.delete(kbDocuments).where(eq(kbDocuments.key, "yaz-kampanyasi.pdf"));
     const afterDelete = await ask("alice", "katalog");
     expect(afterDelete.text).not.toContain("Yaz Kampanyası");
+
+    // Failed uploads must not appear in <knowledge_catalog> (Decision 2A).
+    await db.insert(kbDocuments).values({
+      key: "hatali.pdf",
+      aiSearchId: "ai-err",
+      title: "Hatalı Belge",
+      summary: "İndekslenemeyen belge.",
+      contentHash: "hash-err",
+      source: "upload",
+      status: "failed",
+      updatedAt: NOW,
+    });
+    expect((await ask("alice", "katalog")).text).not.toContain("Hatalı Belge");
+  });
+
+  test("ensureRepoCatalog preserves indexing/failed status when contentHash matches", async () => {
+    await ensureRepoCatalog(db, NOW);
+    await db
+      .update(kbDocuments)
+      .set({ status: "failed", aiSearchId: "repo-ai-1" })
+      .where(eq(kbDocuments.key, "repo--bagaj.md"));
+    await ensureRepoCatalog(db, NOW + 1_000);
+    const row = await db
+      .select()
+      .from(kbDocuments)
+      .where(eq(kbDocuments.key, "repo--bagaj.md"))
+      .get();
+    expect(row).toMatchObject({ status: "failed", aiSearchId: "repo-ai-1" });
+  });
+
+  test("runs upload, list, SUMMARY_FAILED rejection and delete against real D1", async () => {
+    const items = new Map<string, { id: string; key: string; status: string }>();
+    const store: DocumentStore = {
+      items: {
+        list: async () => ({ result: [...items.values()] }),
+        upload: async (name) => {
+          items.set("u1", { id: "u1", key: name, status: "queued" });
+          return { id: "u1" };
+        },
+        get: (id) => ({
+          info: async () => {
+            const item = items.get(id);
+            if (!item) throw new Error("missing");
+            return item;
+          },
+        }),
+        delete: async (id) => {
+          items.delete(id);
+        },
+      },
+    };
+    const catalog = createDbCatalogStore(db);
+
+    const rejected = await uploadDocument(
+      store,
+      catalog,
+      new File(["x"], "reddedilen.md"),
+      async () => {
+        throw new Error("quota");
+      },
+      NOW,
+    );
+    expect(rejected).toMatchObject({ ok: false, code: "SUMMARY_FAILED" });
+    expect(await catalog.getByKey("reddedilen.md")).toBeUndefined();
+    expect(items.size).toBe(0);
+
+    const uploaded = await uploadDocument(
+      store,
+      catalog,
+      new File(["# VIP Salon\n\nDinlenme alanı."], "vip-salon.md"),
+      async () => ({ title: "VIP Salon", summary: "Dinlenme alanı giriş kuralları." }),
+      NOW,
+    );
+    expect(uploaded).toMatchObject({ ok: true, data: { name: "vip-salon.md" } });
+    expect((await ask("alice", "katalog")).text).not.toContain("VIP Salon");
+
+    items.set("u1", { id: "u1", key: "vip-salon.md", status: "completed" });
+    const listed = await listDocuments(store, catalog, NOW + 5);
+    expect(listed.find((doc) => doc.name === "vip-salon.md")).toMatchObject({
+      status: "ready",
+      summary: "Dinlenme alanı giriş kuralları.",
+    });
+    expect((await ask("alice", "katalog")).text).toContain("VIP Salon");
+
+    expect(await deleteDocument(store, catalog, "u1")).toEqual({ ok: true, data: null });
+    expect(await catalog.getByKey("vip-salon.md")).toBeUndefined();
+    expect((await ask("alice", "katalog")).text).not.toContain("VIP Salon");
   });
 });
 

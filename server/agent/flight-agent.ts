@@ -101,6 +101,13 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
     const sessionId = await resolveConversationSession(db, conversationId);
 
     const now = Date.now();
+    const settings = await getSettings(db);
+    const refusal = await this.countMessage(db, sessionId, conversationId, settings, options);
+    if (refusal) return errorResponse(refusal);
+    // A new message replaces an unanswered card.
+    if (!options?.continuation) await rejectOpenActions(db, sessionId);
+    await this.closeDeclined(db, sessionId);
+
     if (await hasIndexingDocuments(db)) {
       try {
         // Awaited on its own: over the remote connection it is a promise that can fail by itself.
@@ -110,12 +117,7 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
         // AI Search may be temporarily unreachable or unavailable in local tests.
       }
     }
-    const [settings, catalog] = await Promise.all([getSettings(db), getKnowledgeCatalog(db, now)]);
-    const refusal = await this.countMessage(db, sessionId, conversationId, settings, options);
-    if (refusal) return errorResponse(refusal);
-    // A new message replaces an unanswered card.
-    if (!options?.continuation) await rejectOpenActions(db, sessionId);
-    await this.closeDeclined(db, sessionId);
+    const catalog = await getKnowledgeCatalog(db, now);
 
     const messages = modelHistory(this.messages);
     if (messages.length === 0) return errorResponse("MESSAGE_TOO_LONG");

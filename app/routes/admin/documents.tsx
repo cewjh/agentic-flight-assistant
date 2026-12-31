@@ -21,8 +21,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
   const catalog = createDbCatalogStore(createDb(env.DB));
   try {
+    // Awaited on its own: over the remote connection it is a promise that can fail by itself.
+    const store = await env.AI_SEARCH.get(KB_INSTANCE);
     return {
-      documents: await listDocuments(env.AI_SEARCH.get(KB_INSTANCE), catalog),
+      documents: await listDocuments(store, catalog),
       accepted: ACCEPTED,
     };
   } catch (error) {
@@ -38,9 +40,10 @@ export async function action({ request }: Route.ActionArgs) {
     return { ok: false, message: "Dosya çok büyük. En fazla 2 MB olabilir." };
   }
   const form = await request.formData();
-  const store = env.AI_SEARCH.get(KB_INSTANCE);
   const catalog = createDbCatalogStore(createDb(env.DB));
   try {
+    // Awaited on its own: over the remote connection it is a promise that can fail by itself.
+    const store = await env.AI_SEARCH.get(KB_INSTANCE);
     const id = form.get("delete");
     if (typeof id === "string") {
       const result = await deleteDocument(store, catalog, id);
