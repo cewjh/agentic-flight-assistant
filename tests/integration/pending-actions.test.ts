@@ -242,6 +242,107 @@ describe("committing", () => {
     });
   });
 
+  test("waives change fee on a 180+ min delayed Basic booking and detects delay changes before commit", async () => {
+    const code = await bookFor("alice");
+    const { pricePaid } = await bookingByCode(code);
+    await db.update(flights).set({ delayMin: 195 }).where(eq(flights.id, FLIGHT));
+    await db
+      .update(flights)
+      .set({ priceBasic: pricePaid + 10_000 })
+      .where(eq(flights.id, NEXT_DAY));
+
+    const view = await prepare(alice("t-delay"), {
+      kind: "change",
+      bookingCode: code,
+      newFlightId: NEXT_DAY,
+    });
+    expect(view).toMatchObject({
+      fee: 0,
+      amountDue: 10_000,
+      reason: "DELAY_FREE_CHANGE",
+    });
+
+    // If the delay drops below 180 min before commit, recheck refuses the stale fee.
+    await db.update(flights).set({ delayMin: 0 }).where(eq(flights.id, FLIGHT));
+    expect(codeOf(await commitPendingAction(db, alice("t-delay"), NOW))).toBe("REFUND_CHANGED");
+
+    // Re-prepared with the 195 min delay intact, commit succeeds with fee 0.
+    await db.update(flights).set({ delayMin: 195 }).where(eq(flights.id, FLIGHT));
+    await prepare(alice("t-delay-2"), {
+      kind: "change",
+      bookingCode: code,
+      newFlightId: NEXT_DAY,
+    });
+    expect(codeOf(await commitPendingAction(db, alice("t-delay-2"), NOW))).toBe("ok");
+    expect(await bookingByCode(code)).toMatchObject({
+      flightId: NEXT_DAY,
+      pricePaid: pricePaid + 10_000,
+      status: "active",
+    });
+  });
+
+  test("allows fee-free change on an airline-cancelled Basic booking past the 2-hour cutoff", async () => {
+    const code = await bookFor("alice");
+    const { pricePaid } = await bookingByCode(code);
+    await db.update(flights).set({ status: "cancelled" }).where(eq(flights.id, FLIGHT));
+    await db
+      .update(flights)
+      .set({ priceBasic: pricePaid + 15_000 })
+      .where(eq(flights.id, NEXT_DAY));
+    // Past the 2-hour cutoff for FLIGHT (departs 2027-01-11 07:00).
+    const pastCutoff = Date.parse("2027-01-11T06:00:00+03:00");
+
+    const view = await preparePendingAction(
+      db,
+      {
+        ...alice("t-cancel"),
+        action: { kind: "change", bookingCode: code, newFlightId: NEXT_DAY },
+      },
+      pastCutoff,
+    );
+    expect(view).toMatchObject({
+      ok: true,
+      data: { fee: 0, amountDue: 15_000, reason: "FLIGHT_CANCELLED_FREE_CHANGE" },
+    });
+    expect(codeOf(await commitPendingAction(db, alice("t-cancel"), pastCutoff))).toBe("ok");
+    expect(await bookingByCode(code)).toMatchObject({
+      flightId: NEXT_DAY,
+      pricePaid: pricePaid + 15_000,
+      status: "active",
+    });
+  });
+
+  test("enforces the 2-hour cutoff relative to estimated departure for a 180+ min delayed change", async () => {
+    const code = await bookFor("alice");
+    // FLIGHT departs 2027-01-11 07:00; with 180 min delay estimated departure is 10:00 -> cutoff 08:00.
+    await db.update(flights).set({ delayMin: 180 }).where(eq(flights.id, FLIGHT));
+    const atCutoff = Date.parse("2027-01-11T08:00:00+03:00");
+    expect(
+      codeOf(
+        await preparePendingAction(
+          db,
+          {
+            ...alice("t-open"),
+            action: { kind: "change", bookingCode: code, newFlightId: NEXT_DAY },
+          },
+          atCutoff,
+        ),
+      ),
+    ).toBe("ok");
+    expect(
+      codeOf(
+        await preparePendingAction(
+          db,
+          {
+            ...alice("t-late"),
+            action: { kind: "change", bookingCode: code, newFlightId: NEXT_DAY },
+          },
+          atCutoff + 1,
+        ),
+      ),
+    ).toBe("DEADLINE_PASSED");
+  });
+
   test("two sessions contest the last seat and one wins", async () => {
     await db.update(flights).set({ seatsLeft: 1 }).where(eq(flights.id, FLIGHT));
     await prepare(alice("a"), book());
@@ -554,6 +655,37 @@ describe("a change between the check and the batch", () => {
     expect(await bookingByCode(code)).toMatchObject({ flightId: FLIGHT, version: 1 });
   });
 
+  test.each([
+    ["delay drops below 180", { delayMin: 195 }, { delayMin: 0 }, "REFUND_CHANGED"],
+    ["scheduled becomes delayed 180+", { delayMin: 0 }, { delayMin: 195 }, "REFUND_CHANGED"],
+    [
+      "scheduled becomes cancelled",
+      { status: "scheduled" as const },
+      { status: "cancelled" as const },
+      "REFUND_CHANGED",
+    ],
+    [
+      "cancelled becomes scheduled",
+      { status: "cancelled" as const },
+      { status: "scheduled" as const },
+      "REFUND_CHANGED",
+    ],
+  ])("change: current flight %s between check and batch", async (_, initial, patch, expected) => {
+    const code = await bookFor("alice");
+    await db.update(flights).set(initial).where(eq(flights.id, FLIGHT));
+    await prepare(alice("t1"), { kind: "change", bookingCode: code, newFlightId: LATER });
+    const before = [await seats(FLIGHT), await seats(LATER)];
+
+    const result = await commitAfter(() =>
+      db.update(flights).set(patch).where(eq(flights.id, FLIGHT)),
+    );
+
+    expect(result).toBe(expected);
+    expect(await bookingByCode(code)).toMatchObject({ flightId: FLIGHT, version: 1 });
+    expect([await seats(FLIGHT), await seats(LATER)]).toEqual(before);
+    expect(await receipts()).toBe(1);
+  });
+
   test("a rejection that arrives first wins", async () => {
     await prepare(alice("t1"), book());
     expect(await commitAfter(() => rejectPendingAction(db, alice("t1"), NOW))).toBe(
@@ -638,11 +770,12 @@ describe("sample bookings", () => {
     const sample = (await allBookings()).find((b) => b.flightId === "YLK103-2027-01-11");
     if (!sample) throw new Error("no sample booking");
     const before = [await seats(sample.flightId), await seats("YLK105-2027-01-11")];
-    await prepare(alice("t1"), {
+    const view = await prepare(alice("t1"), {
       kind: "change",
       bookingCode: sample.code,
       newFlightId: "YLK105-2027-01-11",
     });
+    expect(view).toMatchObject({ fee: 0, reason: "DELAY_FREE_CHANGE" });
 
     expect(codeOf(await commitPendingAction(db, alice("t1"), NOW))).toBe("ok");
 

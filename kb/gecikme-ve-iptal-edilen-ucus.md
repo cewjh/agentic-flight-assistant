@@ -6,7 +6,7 @@ Bir uçuşun zamanında mı, rötarlı mı yoksa iptal mi olduğu sitedeki uçu�
 
 ## Rötarlı uçuşta haklar
 
-Gecikme 180 dakika ve üzeri ise bilet paketine bakılmadan tam iade alınabilir. Gecikme 180 dakikadan az ise paketin normal iptal ve değişiklik kuralları uygulanır.
+Gecikme 180 dakika ve üzeri ise bilet paketine bakılmadan tam iade alınabilir veya değişiklik ücreti ödenmeden tarih değiştirilebilir (yeni uçuş daha pahalıysa fiyat farkı ödenir). Gecikme 180 dakikadan az ise paketin normal iptal ve değişiklik kuralları uygulanır.
 
 ## Rötarda son süre
 
@@ -14,7 +14,7 @@ Gecikme 180 dakika ve üzeri ise bilet paketine bakılmadan tam iade alınabilir
 
 ## Uçuş havayolu tarafından iptal edilirse
 
-Yolcu bilet paketine bakılmadan tam iade alır ve bunun için son süre yoktur. İade sohbet asistanından istenir; kendiliğinden yapılmaz.
+Yolcu bilet paketine bakılmadan tam iade alabilir veya değişiklik ücreti ödenmeden başka bir uçuşa geçebilir (yeni uçuş daha pahalıysa fiyat farkı ödenir); bunun için son süre yoktur. İade veya değişiklik sohbet asistanından istenir; kendiliğinden yapılmaz.
 
 ## Otel, yemek ve tazminat
 

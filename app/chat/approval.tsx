@@ -19,6 +19,8 @@ const REASONS: Record<NonNullable<PendingActionView["reason"]>, string> = {
   DELAY_FULL_REFUND: `Rötar ${POLICY.fullRefundDelayMin / 60} saat veya daha uzun olduğu için kesinti yok.`,
   FLEX_FULL_REFUND: "Flex bilette iptal kesintisi yok.",
   BASIC_CANCEL_FEE: "Basic bilette iptal kesintisi uygulanır.",
+  FLIGHT_CANCELLED_FREE_CHANGE: "Uçuşu biz iptal ettiğimiz için değişiklik ücreti yok.",
+  DELAY_FREE_CHANGE: `Rötar ${POLICY.fullRefundDelayMin / 60} saat veya daha uzun olduğu için değişiklik ücreti yok.`,
   FLEX_FREE_CHANGE: "Flex bilette değişiklik ücreti yok.",
   BASIC_CHANGE_FEE: "Basic bilette değişiklik ücreti alınır.",
 };

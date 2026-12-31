@@ -26,8 +26,8 @@
   {
     "key": "repo--gecikme-ve-iptal-edilen-ucus.md",
     "title": "Rötar ve havayolunun iptal ettiği uçuşlar",
-    "summary": "Uçuş durumunu öğrenme, 180 dakika ve üzeri rötarda veya havayolu iptalinde tam iade hakkı, son süre ve kapsam dışı tazminatlar.",
-    "contentHash": "afec3771eed7a9b0"
+    "summary": "Uçuş durumunu öğrenme, 180 dakika ve üzeri rötarda veya havayolu iptalinde tam iade ve ücretsiz tarih değişikliği, son süre ve kapsam dışı tazminatlar.",
+    "contentHash": "7c47fbfe3e136c9a"
   },
   {
     "key": "repo--iletisim-ve-asistan.md",
@@ -56,8 +56,8 @@
   {
     "key": "repo--tarih-degisikligi.md",
     "title": "Uçuş tarihi ve saati değiştirme",
-    "summary": "Tarih/saat değişikliği koşulları, Basic ve Flex değişiklik ücretleri, fiyat farkı, 2 saat son süre ve rötar/iptal durumunda değişiklik.",
-    "contentHash": "b2f834046cd3b7c7"
+    "summary": "Tarih/saat değişikliği koşulları, Basic/Flex ücretleri, fiyat farkı, 2 saat son süre ve uzun rötar/iptalde ücretsiz değişiklik.",
+    "contentHash": "9fb44ed63ba4b646"
   },
   {
     "key": "repo--ucret-paketleri.md",

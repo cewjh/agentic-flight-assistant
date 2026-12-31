@@ -4,7 +4,8 @@ export type FareType = "basic" | "flex";
 
 export type RefundReason =
   "FLIGHT_CANCELLED_FULL_REFUND" | "DELAY_FULL_REFUND" | "FLEX_FULL_REFUND" | "BASIC_CANCEL_FEE";
-export type ChangeReason = "FLEX_FREE_CHANGE" | "BASIC_CHANGE_FEE";
+export type ChangeReason =
+  "FLIGHT_CANCELLED_FREE_CHANGE" | "DELAY_FREE_CHANGE" | "FLEX_FREE_CHANGE" | "BASIC_CHANGE_FEE";
 
 export function calculateRefund(input: {
   pricePaid: number;
@@ -30,6 +31,8 @@ export function calculateChange(input: {
   pricePaid: number;
   fareType: FareType;
   newPrice: number;
+  delayMin: number;
+  flightCancelled: boolean;
 }): {
   fee: number;
   fareDifference: number;
@@ -37,14 +40,28 @@ export function calculateChange(input: {
   newPricePaid: number;
   reason: ChangeReason;
 } {
-  const { pricePaid, fareType, newPrice } = input;
-  const fee = fareType === "flex" ? POLICY.flexChangeFee : POLICY.basicChangeFee;
+  const { pricePaid, fareType, newPrice, delayMin, flightCancelled } = input;
+  let fee: number;
+  let reason: ChangeReason;
+  if (flightCancelled) {
+    fee = 0;
+    reason = "FLIGHT_CANCELLED_FREE_CHANGE";
+  } else if (delayMin >= POLICY.fullRefundDelayMin) {
+    fee = 0;
+    reason = "DELAY_FREE_CHANGE";
+  } else if (fareType === "flex") {
+    fee = POLICY.flexChangeFee;
+    reason = "FLEX_FREE_CHANGE";
+  } else {
+    fee = POLICY.basicChangeFee;
+    reason = "BASIC_CHANGE_FEE";
+  }
   const fareDifference = Math.max(0, newPrice - pricePaid);
   return {
     fee,
     fareDifference,
     amountDue: fee + fareDifference,
     newPricePaid: pricePaid + fareDifference,
-    reason: fareType === "flex" ? "FLEX_FREE_CHANGE" : "BASIC_CHANGE_FEE",
+    reason,
   };
 }

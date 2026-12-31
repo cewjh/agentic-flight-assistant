@@ -42,7 +42,7 @@ type Quote = {
   refund: number;
   amountDue: number;
   newPricePaid?: number;
-  /** State of the current flight when a refund was computed. */
+  /** State of the current flight when a refund or change fee was computed. */
   delayMin?: number;
   flightStatus?: FlightRow["flight"]["status"];
   reason?: RefundReason | ChangeReason;
@@ -168,7 +168,11 @@ async function quoteAction(
     });
   }
 
-  if (!isChangeWindowOpen(estimatedDeparture(current.flight), now)) return deadlinePassed();
+  const { delayMin, status: flightStatus } = current.flight;
+  const flightCancelled = flightStatus === "cancelled";
+  if (!flightCancelled && !isChangeWindowOpen(estimatedDeparture(current.flight), now)) {
+    return deadlinePassed();
+  }
   if (action.newFlightId === booking.flightId) {
     return fail("SAME_FLIGHT", "The booking is already on that flight.");
   }
@@ -186,6 +190,8 @@ async function quoteAction(
     pricePaid: booking.pricePaid,
     fareType: booking.fareType,
     newPrice: price,
+    delayMin,
+    flightCancelled,
   });
   return ok({
     ...base,
@@ -195,6 +201,8 @@ async function quoteAction(
     refund: 0,
     amountDue: change.amountDue,
     newPricePaid: change.newPricePaid,
+    delayMin,
+    flightStatus,
     reason: change.reason,
   });
 }
@@ -367,7 +375,11 @@ async function recheck(
     return fail("PRICE_CHANGED", "The price changed after approval was asked.", { nextStep });
   }
   if (quote.refund !== before.refund || quote.fee !== before.fee) {
-    return fail("REFUND_CHANGED", "The refund changed after approval was asked.", { nextStep });
+    const message =
+      row.kind === "change"
+        ? "The change fee changed after approval was asked."
+        : "The refund changed after approval was asked.";
+    return fail("REFUND_CHANGED", message, { nextStep });
   }
   return ok({ row, quote });
 }
@@ -464,19 +476,14 @@ function commitStatements(
     AND (${noCutoff} f.departs_at + f.delay_min * ${MINUTE_MS} >= ?))`;
   const unchangedParams = [bookingId, row.sessionId, version, now + POLICY.changeCutoffMs];
 
+  // The refund or change fee was computed from this flight state.
+  const sameFlight = `EXISTS (SELECT 1 FROM flights
+    WHERE id = ? AND status = ? AND delay_min = ?)`;
+  const sameFlightParams = [quote.flightId, quote.flightStatus as string, quote.delayMin as number];
+
   if (row.kind === "cancel") {
-    // The refund was computed from this flight state.
-    const sameFlight = `EXISTS (SELECT 1 FROM flights
-      WHERE id = ? AND status = ? AND delay_min = ?)`;
     return [
-      receipt(
-        version,
-        `${unchanged} AND ${sameFlight}`,
-        ...unchangedParams,
-        quote.flightId,
-        quote.flightStatus as string,
-        quote.delayMin as number,
-      ),
+      receipt(version, `${unchanged} AND ${sameFlight}`, ...unchangedParams, ...sameFlightParams),
       releaseSeat(),
       sql(
         `UPDATE bookings SET status = 'cancelled', holds_seat = 0, version = version + 1
@@ -492,8 +499,9 @@ function commitStatements(
   return [
     receipt(
       version,
-      `${unchanged} AND ${sellable}`,
+      `${unchanged} AND ${sameFlight} AND ${sellable}`,
       ...unchangedParams,
+      ...sameFlightParams,
       newFlightId,
       now,
       quote.price,

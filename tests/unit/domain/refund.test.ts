@@ -47,13 +47,102 @@ describe("calculateChange", () => {
     ["flex", 200_000, 250_001, 0, 50_001, 50_001, 250_001],
     ["flex", 200_000, 150_000, 0, 0, 0, 200_000],
   ] as const)("%s %i to %i", (fareType, pricePaid, newPrice, fee, fareDifference, due, paid) => {
-    expect(calculateChange({ pricePaid, fareType, newPrice })).toMatchObject({
+    expect(
+      calculateChange({
+        pricePaid,
+        fareType,
+        newPrice,
+        delayMin: 0,
+        flightCancelled: false,
+      }),
+    ).toMatchObject({
       fee,
       fareDifference,
       amountDue: due,
       newPricePaid: paid,
       reason: fareType === "flex" ? "FLEX_FREE_CHANGE" : "BASIC_CHANGE_FEE",
     });
+  });
+
+  test("waives the change fee on a 180+ min delay or airline cancellation, keeping fare difference", () => {
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "basic",
+        newPrice: 250_000,
+        delayMin: 179,
+        flightCancelled: false,
+      }),
+    ).toMatchObject({
+      fee: 30_000,
+      fareDifference: 50_000,
+      amountDue: 80_000,
+      reason: "BASIC_CHANGE_FEE",
+    });
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "basic",
+        newPrice: 250_000,
+        delayMin: 180,
+        flightCancelled: false,
+      }),
+    ).toMatchObject({
+      fee: 0,
+      fareDifference: 50_000,
+      amountDue: 50_000,
+      newPricePaid: 250_000,
+      reason: "DELAY_FREE_CHANGE",
+    });
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "basic",
+        newPrice: 150_000,
+        delayMin: 195,
+        flightCancelled: false,
+      }),
+    ).toMatchObject({
+      fee: 0,
+      fareDifference: 0,
+      amountDue: 0,
+      newPricePaid: 200_000,
+      reason: "DELAY_FREE_CHANGE",
+    });
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "basic",
+        newPrice: 250_000,
+        delayMin: 0,
+        flightCancelled: true,
+      }),
+    ).toMatchObject({
+      fee: 0,
+      fareDifference: 50_000,
+      amountDue: 50_000,
+      newPricePaid: 250_000,
+      reason: "FLIGHT_CANCELLED_FREE_CHANGE",
+    });
+    // Airline cancellation takes precedence over delay and Flex free-change reasons.
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "flex",
+        newPrice: 200_000,
+        delayMin: 195,
+        flightCancelled: true,
+      }),
+    ).toMatchObject({ fee: 0, amountDue: 0, reason: "FLIGHT_CANCELLED_FREE_CHANGE" });
+    expect(
+      calculateChange({
+        pricePaid: 200_000,
+        fareType: "flex",
+        newPrice: 200_000,
+        delayMin: 180,
+        flightCancelled: false,
+      }),
+    ).toMatchObject({ fee: 0, amountDue: 0, reason: "DELAY_FREE_CHANGE" });
   });
 });
 

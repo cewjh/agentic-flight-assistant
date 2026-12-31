@@ -18,7 +18,9 @@ Tarih değişikliği, mevcut uçuşun tahmini kalkışına 2 saat kalana kadar y
 
 ## Havayolunun iptal ettiği veya rötarlı uçuşta değişiklik
 
-Uzun rötar veya havayolu iptali, tarih değişikliğini kendiliğinden ücretsiz yapmaz: aynı değişiklik ücreti ve aynı son süre geçerlidir. Bu durumlarda tam iade hakkı vardır; istenirse bilet iptal edilip başka bir uçuştan yeni bilet alınabilir.
+Uçuş 180 dakika ve üzeri gecikmişse, Basic dahil her pakette değişiklik ücreti alınmaz; yeni uçuş daha pahalıysa fiyat farkı yine ödenir. Değişiklik gecikmeli tahmini kalkışa 2 saat kalana kadar yapılabilir. Gecikme 180 dakikadan az ise paketin normal değişiklik kuralları uygulanır.
+
+Uçuşu Yelkovan Hava Yolları iptal ederse bilet paketine bakılmadan değişiklik ücreti alınmaz ve son süre sınırı yoktur; yeni uçuş daha pahalıysa fiyat farkı yine ödenir. Bu durumlarda istenirse bilet kesintisiz iptal edilip tam iade de alınabilir.
 
 ## Hangi uçuşa geçilebilir?
 

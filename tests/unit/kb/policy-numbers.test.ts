@@ -50,7 +50,7 @@ const RULE_DOCUMENTS: Record<string, string[]> = {
     lira(examplePrice),
     lira(example.refund),
   ],
-  "tarih-degisikligi.md": [changeFee, cutoff, underCutoff, approval],
+  "tarih-degisikligi.md": [changeFee, delay, underDelay, cutoff, underCutoff, approval],
   "gecikme-ve-iptal-edilen-ucus.md": [delay, underDelay, cutoff],
   "iletisim-ve-asistan.md": [approval],
 };
