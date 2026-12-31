@@ -19,8 +19,12 @@ describe("resolveAirport", () => {
     ["London", "LHR"],
     ["LONDON", "LHR"],
     ["BERLIN", "BER"],
-    ["akkiyi", "AKK"],
-    ["AKKIYI", "AKK"],
+    ["İGA", "IST"],
+    ["iga", "IST"],
+    ["İstanbul Havalimanı", "IST"],
+    ["Istanbul Airport", "IST"],
+    ["bodrum", "BJV"],
+    ["BJV", "BJV"],
   ])("%s -> %s", (text, code) => {
     expect(resolveAirport(text)?.code).toBe(code);
   });

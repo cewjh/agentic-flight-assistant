@@ -15,6 +15,6 @@ export const QUESTIONS: { question: string; document: string }[] = [
   { question: "powerbank valize konur mu", document: "yasakli-maddeler.md" },
   {
     question: "havalimanina sehirden nasil gidilir otopark var mi",
-    document: "akkiyi-havalimani.md",
+    document: "istanbul-havalimani.md",
   },
 ];

@@ -1,6 +1,6 @@
 # Design
 
-**Idea.** "Yelkovan" is both a shearwater, the bird that skims the waves, and the minute hand of a clock. The mark is a clock at ten past ten that reads as a bird in flight: its two wings are the hands. The home page shows that clock running, with the next departures from Akkıyı around it. This is the one bold element. Everything else stays quiet.
+**Idea.** "Yelkovan" is both a shearwater, the bird that skims the waves, and the minute hand of a clock. The mark is a clock at ten past ten that reads as a bird in flight: its two wings are the hands. The home page shows that clock running, with the next departures from İstanbul Airport (İGA) around it. This is the one bold element. Everything else stays quiet.
 
 The direction comes from the name and from airport signs. It is not based on another airline's site.
 

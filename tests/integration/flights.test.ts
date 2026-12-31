@@ -70,7 +70,7 @@ describe("generateFlights", () => {
 test("only flights that can still be bought are compared", async () => {
   const found = await searchFlights(
     db,
-    { origin: "AKK", destination: "IST", date: "2027-01-12" },
+    { origin: "IST", destination: "BJV", date: "2027-01-12" },
     NOW,
   );
   const [first, second, third] = found.ok ? found.data.map((flight) => flight.id) : [];
@@ -83,7 +83,7 @@ test("only flights that can still be bought are compared", async () => {
 
 describe("searchFlights", () => {
   const search = (date: string, passengers?: number) =>
-    searchFlights(db, { origin: "akkıyı", destination: "İstanbul", date, passengers }, NOW);
+    searchFlights(db, { origin: "İGA", destination: "Bodrum", date, passengers }, NOW);
 
   test("returns only future flights in departure order", async () => {
     // 07:00 has left at noon.
@@ -108,14 +108,14 @@ describe("searchFlights", () => {
   });
 
   test("explains a bad request", async () => {
-    const base = { origin: "AKK", destination: "IST", date: "2027-01-11" };
+    const base = { origin: "IST", destination: "BJV", date: "2027-01-11" };
     const code = async (change: object) => {
       const result = await searchFlights(db, { ...base, ...change }, NOW);
       return result.ok ? "ok" : result.code;
     };
     expect(await code({ destination: "Paris" })).toBe("UNKNOWN_AIRPORT");
     expect(await code({ origin: "ESB" })).toBe("NO_ROUTE");
-    expect(await code({ destination: "AKK" })).toBe("NO_ROUTE");
+    expect(await code({ destination: "IST" })).toBe("NO_ROUTE");
     expect(await code({ date: "11.01.2027" })).toBe("INVALID_INPUT");
     expect(await code({ passengers: 0 })).toBe("INVALID_INPUT");
     // A year too early, yesterday, the last day on sale, the day after it.
@@ -173,10 +173,10 @@ test("listDay shows every flight of the day at the hub, cancelled and full ones 
     "YLK 201",
   ]);
   expect(departures[1]?.status).toBe("cancelled");
-  expect(departures.every((f) => f.origin === "AKK")).toBe(true);
+  expect(departures.every((f) => f.origin === "IST")).toBe(true);
 
   const arrivals = await listDay(db, { date, direction: "arrivals" }, NOW);
-  expect(arrivals.every((f) => f.destination === "AKK")).toBe(true);
+  expect(arrivals.every((f) => f.destination === "IST")).toBe(true);
   const times = arrivals.map((f) => f.arrivesAt);
   expect(times).toEqual(times.toSorted((a, b) => a - b));
 });

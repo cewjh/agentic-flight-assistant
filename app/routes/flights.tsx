@@ -73,7 +73,7 @@ export default function Flights({ loaderData }: Route.ComponentProps) {
     "border-b-3 border-transparent pb-2 text-lg hover:border-line aria-[current=page]:border-ocean aria-[current=page]:font-bold";
   return (
     <div className="mx-auto max-w-240 px-5 py-12 lg:py-16">
-      <h1 className="text-2xl sm:text-3xl">Akkıyı uçuşları</h1>
+      <h1 className="text-2xl sm:text-3xl">İstanbul Havalimanı (İGA) uçuşları</h1>
       <div className="mt-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-ink">
         <nav aria-label="Yön" className="flex gap-6">
           <Link

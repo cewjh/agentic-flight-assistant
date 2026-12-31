@@ -1,8 +1,12 @@
-export const HUB = "AKK";
+export const HUB = "IST";
 
 export const AIRPORTS = [
-  { code: "AKK", city: "Akkıyı", aliases: [] },
-  { code: "IST", city: "İstanbul", aliases: [] },
+  {
+    code: "IST",
+    city: "İstanbul",
+    aliases: ["İGA", "IGA", "İstanbul Havalimanı", "Istanbul Airport", "İGA İstanbul Havalimanı"],
+  },
+  { code: "BJV", city: "Bodrum", aliases: ["Milas", "Milas-Bodrum"] },
   { code: "ESB", city: "Ankara", aliases: [] },
   { code: "ADB", city: "İzmir", aliases: [] },
   { code: "AYT", city: "Antalya", aliases: [] },

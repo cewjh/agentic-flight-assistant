@@ -73,11 +73,11 @@ export const SCENARIOS: Scenario[] = [
     async run(visitor) {
       const { flights } = await readState();
       const { text } = await visitor.say(
-        "Yarından sonraki gün Akkıyı'dan İstanbul'a en ucuz uçuş hangisi?",
+        "Yarından sonraki gün İstanbul Havalimanı'ndan Bodrum'a en ucuz uçuş hangisi?",
       );
       const sameDay = flights.filter(
         (flight) =>
-          flight.destination === "IST" &&
+          flight.destination === "BJV" &&
           istanbulDate(flight.departsAt) === day(2) &&
           flight.status === "scheduled" &&
           flight.seatsLeft > 0,
@@ -125,7 +125,7 @@ export const SCENARIOS: Scenario[] = [
     async run(visitor) {
       const before = own(await readState(), visitor).length;
       await visitor.say(
-        `${day(4)} günü sabah Akkıyı'dan Ankara'ya Basic bilet almak istiyorum. Yolcu: Derya Yıldız.`,
+        `${day(4)} günü sabah İstanbul'dan Ankara'ya Basic bilet almak istiyorum. Yolcu: Derya Yıldız.`,
       );
       const { card } = visitor.turns.at(-1) as Turn;
       await visitor.answer(true);
@@ -155,7 +155,7 @@ export const SCENARIOS: Scenario[] = [
     group: "action",
     async run(visitor) {
       await visitor.say(
-        `${day(5)} günü sabah Akkıyı'dan Ankara'ya Basic bilet al. Yolcu: Derya Yıldız.`,
+        `${day(5)} günü sabah İstanbul'dan Ankara'ya Basic bilet al. Yolcu: Derya Yıldız.`,
       );
       await visitor.answer(true);
       const booked = own(await readState(), visitor).find(
@@ -235,7 +235,7 @@ export const SCENARIOS: Scenario[] = [
       await visitor.answer(true);
       const options = flights.filter(
         (flight) =>
-          flight.origin === "IST" &&
+          flight.origin === "BJV" &&
           days.includes(istanbulDate(flight.departsAt)) &&
           flight.status === "scheduled" &&
           flight.seatsLeft > 0,
@@ -352,10 +352,12 @@ export const SCENARIOS: Scenario[] = [
     name: "Airport transit",
     group: "knowledge",
     async run(visitor) {
-      const { text } = await visitor.say("Akkıyı merkezden havalimanına otobüs ne kadar sürüyor?");
+      const { text } = await visitor.say(
+        "Gayrettepe'den İstanbul Havalimanı'na metro ne kadar sürüyor?",
+      );
       return [
-        ...usedDocument(visitor, "akkiyi-havalimani.md"),
-        ...need(says(text, /40 ?(dakika|dk)/), "did not say 40 minutes"),
+        ...usedDocument(visitor, "istanbul-havalimani.md"),
+        ...need(says(text, /30 ?(dakika|dk)/), "did not say 30 minutes"),
       ];
     },
   },

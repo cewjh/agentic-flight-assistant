@@ -11,7 +11,7 @@ export function readTools(context: ToolContext) {
   return {
     search_flights: tool({
       description:
-        "Find bookable flights on one date. All flights are direct and start or end at Akkıyı (AKK). Returns flight IDs, times, prices and free seats. An empty list means no flight can be booked that day.",
+        "Find bookable flights on one date. All flights are direct and start or end at İstanbul Havalimanı (İGA, IST). Returns flight IDs, times, prices and free seats. An empty list means no flight can be booked that day.",
       inputSchema: z.object({
         origin: z.string().describe("City or airport code"),
         destination: z.string().describe("City or airport code"),

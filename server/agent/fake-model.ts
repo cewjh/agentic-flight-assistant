@@ -32,7 +32,7 @@ const firstFlightId = (results: ToolResults) =>
   "";
 const search = (text: string): Step => ({
   tool: "search_flights",
-  input: { origin: "Akkıyı", destination: "İstanbul", date: isoDate(text) },
+  input: { origin: "İstanbul", destination: "Bodrum", date: isoDate(text) },
 });
 /** The last tool changed a booking, was refused, or was declined by the user. */
 const outcome = (results: ToolResults): Step => {

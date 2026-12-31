@@ -6,7 +6,7 @@ Check-in kontuarları yurt içi uçuşlarda kalkıştan 2 saat önce, yurt dış
 
 ## Havalimanına ne zaman gelinmeli?
 
-Yurt içi uçuşlar için kalkıştan en az 90 dakika, yurt dışı uçuşlar (Berlin, Londra) için en az 3 saat önce Akkıyı Havalimanı'nda olunması önerilir.
+Yurt içi uçuşlar için kalkıştan en az 90 dakika, yurt dışı uçuşlar (Berlin, Londra) için en az 3 saat önce İstanbul Havalimanı'nda (İGA) olunması önerilir.
 
 ## Biniş
 

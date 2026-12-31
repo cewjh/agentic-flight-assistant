@@ -44,7 +44,7 @@ const DEMO_DELAY_MIN = 195;
 
 export const SCHEDULES: Schedule[] = [
   ...route(
-    "IST",
+    "BJV",
     101,
     [
       ["07:00", "09:15"],

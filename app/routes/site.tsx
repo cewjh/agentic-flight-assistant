@@ -50,8 +50,8 @@ export default function Site() {
       <footer className="on-dark bg-deep text-white/80">
         <div className="mx-auto max-w-280 px-5 py-10 text-sm">
           <p className="max-w-[62ch]">
-            Yelkovan Hava Yolları ve Akkıyı Havalimanı kurgusaldır. Bu site bir yazılım demosudur:
-            gerçek bilet satılmaz, ödeme alınmaz.
+            Yelkovan Hava Yolları kurgusaldır; İstanbul Havalimanı (İGA) ile resmi bir bağlantısı
+            yoktur. Bu site bir yazılım demosudur: gerçek bilet satılmaz, ödeme alınmaz.
           </p>
         </div>
       </footer>

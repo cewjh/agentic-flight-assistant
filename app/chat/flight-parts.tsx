@@ -6,7 +6,7 @@ import type { FlightInfo, FlightOffer } from "./types.ts";
 const split = (moment: string) => moment.split(" ") as [string, string];
 export const dayOf = (moment: string) => formatDay(istanbulInstant(split(moment)[0], "12:00"));
 export const timeOf = (moment: string) => split(moment)[1];
-/** "Akkıyı (AKK)" → "Akkıyı" */
+/** "İstanbul (IST)" → "İstanbul" */
 export const place = (name: string) => name.replace(/ \(.*/, "");
 
 const instantOf = (moment: string) => istanbulInstant(...split(moment));

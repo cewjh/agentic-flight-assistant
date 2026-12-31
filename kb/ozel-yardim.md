@@ -2,7 +2,7 @@
 
 ## Tekerlekli sandalye
 
-Akkıyı Havalimanı'nda terminal girişinden uçak kapısına kadar tekerlekli sandalye desteği ücretsizdir. Destek uçuştan en az 48 saat önce istenmelidir. Bu demo sitede yardım talebi oluşturulamaz.
+İstanbul Havalimanı'nda (İGA) terminal girişinden uçak kapısına kadar tekerlekli sandalye desteği ücretsizdir. Destek uçuştan en az 48 saat önce istenmelidir. Bu demo sitede yardım talebi oluşturulamaz.
 
 ## Kendi tekerlekli sandalyesiyle gelen yolcular
 

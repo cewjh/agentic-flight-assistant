@@ -15,7 +15,7 @@ export function meta() {
     {
       name: "description",
       content:
-        "Akkıyı’dan kalkan uçuşlar. Bilet almak, değiştirmek ve iptal etmek için asistana yazın.",
+        "İstanbul Havalimanı’ndan (İGA) kalkan uçuşlar. Bilet almak, değiştirmek ve iptal etmek için asistana yazın.",
     },
   ];
 }
@@ -99,8 +99,8 @@ const EXAMPLE = {
   }),
   flight: {
     flightNumber: "YLK 101",
-    origin: "AKK",
-    destination: "IST",
+    origin: "IST",
+    destination: "BJV",
     departsAt: istanbulInstant("2027-05-19", "07:00"),
   },
 } as const;
@@ -145,7 +145,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-280 px-5 py-16 lg:py-24">
-        <h2 className="text-2xl">Akkıyı’dan nereye uçuyoruz</h2>
+        <h2 className="text-2xl">İstanbul Havalimanı’ndan (İGA) nereye uçuyoruz</h2>
         <div className="mt-8">
           <table className="w-full border-collapse">
             <thead className="text-sm text-muted">
@@ -174,7 +174,9 @@ export default function Home() {
                   <td className={`${cell} pr-0 text-right`}>
                     <button
                       type="button"
-                      onClick={() => openChat(`Akkıyı’dan ${city} uçuşu için bilet bakıyorum.`)}
+                      onClick={() =>
+                        openChat(`İstanbul Havalimanı’ndan ${city} uçuşu için bilet bakıyorum.`)
+                      }
                       className="whitespace-nowrap font-semibold text-ocean underline underline-offset-4 hover:text-deep"
                     >
                       Bilet sor<span className="sr-only">: {city}</span>

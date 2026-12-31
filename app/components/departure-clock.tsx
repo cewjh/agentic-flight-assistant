@@ -141,8 +141,8 @@ export function DepartureClock() {
           ))}
       </ul>
       <figcaption className="mx-auto max-w-[44ch] text-center text-sm text-white/80">
-        Akkıyı’dan önümüzdeki 12 saatte planlanan kalkışlar. Birini seçin, asistan yer olup
-        olmadığına baksın.
+        İstanbul Havalimanı’ndan (İGA) önümüzdeki 12 saatte planlanan kalkışlar. Birini seçin,
+        asistan yer olup olmadığına baksın.
       </figcaption>
     </figure>
   );

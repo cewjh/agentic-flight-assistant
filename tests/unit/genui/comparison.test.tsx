@@ -91,7 +91,7 @@ describe("the screen", () => {
   const offer = (flightId: string, day: string, basicPrice: string) => ({
     flightId,
     flightNumber: "YLK 301",
-    from: "Akkıyı (AKK)",
+    from: "İstanbul (IST)",
     to: "İzmir (ADB)",
     departure: `2027-01-${day} 10:30`,
     arrival: `2027-01-${day} 11:40`,

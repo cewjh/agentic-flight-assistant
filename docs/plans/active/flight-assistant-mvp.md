@@ -6,7 +6,7 @@
 
 ## 1. Goal and non-goals
 
-**Goal:** A showcase website for a single fictional airline operating from its single fictional hub airport. In the bottom-right corner sits a tool-using, LLM-first chat assistant. All flight operations happen in chat; the site is a showcase.
+**Goal:** A showcase website for a single fictional airline operating from İstanbul Havalimanı (İGA, `IST`). In the bottom-right corner sits a tool-using, LLM-first chat assistant. All flight operations happen in chat; the site is a showcase.
 
 **Main demo scenario:** The user writes "My flight tomorrow is delayed, can I get a refund?" (in Turkish). The agent finds the booking, checks status, searches the refund rule in the knowledge base, and calls the cancel tool. The approval card displays the refund amount. Once approved, the booking is cancelled and the Bookings page updates. This order is not hardcoded; the LLM chooses it.
 
@@ -245,7 +245,7 @@ Three files and `.gitignore` were created on 2026-12-30 with random values fille
 
 - [x] **10.** `feat(site): add design system and public pages`
   - `DESIGN.md`, home page, flight board, Bookings page.
-  - Brand names: **Yelkovan Hava Yolları**, flight prefix `YLK`, hub **Akkıyı Havalimanı** (no collision found in 2026-12-30 web search; trademark registry not checked).
+  - Brand names: **Yelkovan Hava Yolları**, flight prefix `YLK`, hub **İstanbul Havalimanı (İGA, `IST`)** (updated from the earlier fictional Akkıyı `AKK` hub; Bodrum `BJV` added on `YLK 101–106`).
   - Proof: desktop and mobile screenshots, keyboard navigation, zero console errors.
 - [x] **11.** `feat(chat): add chat widget` (single commit with 10: home uses the approval card, Bookings opens chat)
   - Streaming replies, status lines, flight and booking cards, approval card, error, quota, and stop states. Bookings page revalidates after approval.

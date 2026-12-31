@@ -19,7 +19,7 @@ import { db, freshDatabase, NOW } from "./setup.ts";
 
 beforeEach(freshDatabase);
 
-/** IST outbound flights: tomorrow 07:00 and 19:00, the day after 07:00. */
+/** BJV outbound flights: tomorrow 07:00 and 19:00, the day after 07:00. */
 const FLIGHT = "YLK101-2027-01-11";
 const LATER = "YLK105-2027-01-11";
 const NEXT_DAY = "YLK101-2027-01-12";
