@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  action as conversationsAction,
+  loader as conversationsLoader,
+} from "../../app/routes/api/conversations.ts";
 import { loader as pendingActionLoader } from "../../app/routes/api/pending-action.ts";
 import { action as sessionAction } from "../../app/routes/api/session.ts";
-import { bookings, flights, sessions } from "../../server/db/schema.ts";
+import { bookings, conversations, flights, sessions } from "../../server/db/schema.ts";
 import { listBookings } from "../../server/domain/bookings.ts";
 import { preparePendingAction } from "../../server/domain/pending-actions.ts";
 import { DAY_MS } from "../../server/domain/time.ts";
+import { recordConversationMessage } from "../../server/session/conversations.ts";
 import {
   authorizeAgentRequest,
   getSession,
@@ -13,6 +18,7 @@ import {
   SESSION_TTL_MS,
 } from "../../server/session/guest.ts";
 import {
+  handleNewConversationRequest,
   handlePendingActionRequest,
   handleSessionRequest,
   handleSessionState,
@@ -359,5 +365,122 @@ describe("GET /api/pending-actions/:toolCallId", () => {
     expect(await codes(alice.id)).toContain(code);
     expect(await codes(bob.id)).toHaveLength(3);
     expect(await codes(bob.id)).not.toContain(code);
+  });
+});
+
+describe("POST /api/conversations", () => {
+  function postConversation(options: { cookie?: string; origin?: string | null } = {}) {
+    const { cookie, origin = ORIGIN } = options;
+    const headers = new Headers();
+    if (origin !== null) headers.set("Origin", origin);
+    if (cookie) headers.set("Cookie", cookie);
+    return new Request(`${ORIGIN}/api/conversations`, { method: "POST", headers });
+  }
+
+  test("refuses missing session, foreign origin, and non-POST methods", async () => {
+    const { cookie } = await newSession();
+    expect((await handleNewConversationRequest(postConversation(), { db, now: NOW })).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await handleNewConversationRequest(
+          postConversation({ cookie, origin: "https://evil.test" }),
+          {
+            db,
+            now: NOW,
+          },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await handleNewConversationRequest(postConversation({ cookie, origin: null }), {
+          db,
+          now: NOW,
+        })
+      ).status,
+    ).toBe(403);
+    const getReq = new Request(`${ORIGIN}/api/conversations`, { method: "GET" });
+    const getRes = await conversationsLoader({ request: getReq } as Parameters<
+      typeof conversationsLoader
+    >[0]);
+    expect(getRes.status).toBe(405);
+    expect(getRes.headers.get("Allow")).toBe("POST");
+    const putReq = new Request(`${ORIGIN}/api/conversations`, { method: "PUT" });
+    const putRes = await conversationsAction({ request: putReq } as Parameters<
+      typeof conversationsAction
+    >[0]);
+    expect(putRes.status).toBe(405);
+  });
+
+  test("creates the initial conversation with the session and is idempotent while empty", async () => {
+    const { cookie, id } = await newSession();
+    expect(await db.$count(conversations, eq(conversations.sessionId, id))).toBe(1);
+
+    const response = await handleNewConversationRequest(postConversation({ cookie }), {
+      db,
+      now: NOW,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await db.$count(conversations, eq(conversations.sessionId, id))).toBe(1);
+    expect(await everything(response)).not.toContain(id);
+  });
+
+  test("rotates once after a message, even under parallel requests, without leaking IDs", async () => {
+    const { cookie, id } = await newSession();
+    await recordConversationMessage(db, id, id, NOW);
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        handleNewConversationRequest(postConversation({ cookie }), { db, now: NOW + 1000 }),
+      ),
+    );
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 200, 200, 201]);
+
+    const rows = await db.select().from(conversations).where(eq(conversations.sessionId, id));
+    expect(rows).toHaveLength(2);
+    const session = await db.select().from(sessions).where(eq(sessions.id, id)).get();
+    expect(session?.activeConversationId).not.toBe(id);
+    for (const response of results) {
+      const text = await everything(response);
+      expect(text).not.toContain(id);
+      expect(text).not.toContain(session?.activeConversationId as string);
+    }
+  });
+
+  test("rotates a legacy pre-migration session and rejects an expired session", async () => {
+    const token = "l".repeat(43);
+    await db.insert(sessions).values({
+      id: "legacy",
+      tokenHash: await hashToken(token),
+      activeConversationId: null,
+      messageCount: 3,
+      countDate: "2027-01-10",
+      createdAt: NOW,
+      lastSeenAt: NOW,
+    });
+    const cookie = `__Host-session=${token}`;
+
+    const rotated = await handleNewConversationRequest(postConversation({ cookie }), {
+      db,
+      now: NOW + 1000,
+    });
+    expect(rotated.status).toBe(201);
+    const rows = await db.select().from(conversations).where(eq(conversations.sessionId, "legacy"));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.id === "legacy")).toMatchObject({
+      messageCount: 3,
+      createdAt: NOW,
+      lastSeenAt: NOW,
+    });
+
+    const expired = await handleNewConversationRequest(postConversation({ cookie }), {
+      db,
+      now: NOW + SESSION_TTL_MS + 2000,
+    });
+    expect(expired.status).toBe(401);
   });
 });

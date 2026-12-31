@@ -17,5 +17,6 @@ export default [
     route("settings", "routes/admin/settings.tsx"),
   ]),
   route("api/session", "routes/api/session.ts"),
+  route("api/conversations", "routes/api/conversations.ts"),
   route("api/pending-actions/:toolCallId", "routes/api/pending-action.ts"),
 ] satisfies RouteConfig;

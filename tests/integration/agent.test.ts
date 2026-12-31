@@ -4,8 +4,13 @@ import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { FREE_TURNS, MAX_STEPS } from "../../server/agent/flight-agent.ts";
 import { deleteAgent } from "../../server/agent/route.ts";
-import { bookings, sessions, toolEvents } from "../../server/db/schema.ts";
+import { bookings, pendingActions, sessions, toolEvents } from "../../server/db/schema.ts";
+import { getPendingAction } from "../../server/domain/pending-actions.ts";
 import { istanbulDate } from "../../server/domain/time.ts";
+import {
+  getActiveConversationId,
+  startNewConversation,
+} from "../../server/session/conversations.ts";
 import { MESSAGE_LIMITS } from "../../server/session/quota.ts";
 import { ask, CHAT, connect, cookieOf, history, ORIGIN, worker } from "./chat.ts";
 import { db } from "./setup.ts";
@@ -248,4 +253,63 @@ test("a crash before the answer shows a code, not the database error", async () 
   const { frames } = await ask("alice", "Merhaba");
   expect(frames).toContain("MODEL_UNAVAILABLE");
   expect(frames).not.toMatch(/internal detail|SQLITE|D1_ERROR/);
+});
+
+describe("starting a new conversation", () => {
+  test("switches to a fresh agent, preserves old transcript, bookings, and daily quota", async () => {
+    const first = await ask("alice", "Yarınki uçuşum rötarlı mı?");
+    expect(first.text).toBe("Uçuşunuz rötarlı görünüyor.");
+    const firstConvId = await getActiveConversationId(db, "alice");
+
+    const rotated = await startNewConversation(db, "alice", Date.now());
+    expect(rotated.ok).toBe(true);
+    if (!rotated.ok) return;
+    expect(rotated.data.created).toBe(true);
+    expect(rotated.data.conversationId).not.toBe(firstConvId);
+
+    // History endpoint ignores the URL name and returns empty list with private, no-store headers.
+    const historyRes = await worker.fetch(`${ORIGIN}/agents/flight-agent/me-1/get-messages`, {
+      headers: { Cookie: cookieOf("alice") },
+    });
+    expect(historyRes.status).toBe(200);
+    expect(historyRes.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await historyRes.json()).toEqual([]);
+
+    // The old DO keeps its transcript intact.
+    const oldAgent = await getAgentByName(env.FlightAgent, firstConvId);
+    const oldMessages = (await oldAgent.conversation()) as unknown[];
+    expect(oldMessages.length).toBeGreaterThanOrEqual(2);
+
+    // Bookings stay accessible and message count keeps accumulating on the same session quota.
+    const second = await ask("alice", "biletlerim");
+    const mine = await db.select().from(bookings).where(eq(bookings.sessionId, "alice"));
+    expect(mine.some((b) => JSON.stringify(second.tools).includes(b.code))).toBe(true);
+    const row = await db.select().from(sessions).where(eq(sessions.id, "alice")).get();
+    expect(row?.messageCount).toBe(2);
+
+    // Exhausting quota blocks the new conversation just like the old one.
+    await db
+      .update(sessions)
+      .set({ messageCount: MESSAGE_LIMITS.perSession, countDate: istanbulDate(Date.now()) })
+      .where(eq(sessions.id, "alice"));
+    const blocked = await ask("alice", "biletlerim");
+    expect(blocked.frames).toContain("SESSION_LIMIT_REACHED");
+  });
+
+  test("rejects open approval cards from the previous conversation", async () => {
+    await ask("alice", "Uçuşumu iptal et");
+    const [open] = await db
+      .select()
+      .from(pendingActions)
+      .where(eq(pendingActions.sessionId, "alice"));
+    expect(open?.status).toBe("pending");
+
+    await startNewConversation(db, "alice", Date.now());
+    const after = await getPendingAction(
+      db,
+      { sessionId: "alice", toolCallId: open?.toolCallId ?? "" },
+      Date.now(),
+    );
+    expect(after).toMatchObject({ ok: true, data: { status: "rejected" } });
+  });
 });

@@ -180,3 +180,58 @@ test("says so when the visitor has to tick the bot check @phone", async ({ page 
   await page.getByRole("button", { name: "Asistanı aç" }).click();
   await expect(page.getByRole("status")).toContainText("aşağıdaki kutuyu işaretleyin");
 });
+
+test("starts a new conversation while keeping bookings and archiving the old one", async ({
+  page,
+}) => {
+  await openChat(page);
+  const newChat = page.getByRole("button", { name: "Yeni sohbet" });
+  await expect(newChat).toHaveCount(0);
+
+  await send(page, "Yarınki uçuşumda rötar var mı?");
+  await expect(log(page)).toContainText("Uçuşunuz rötarlı görünüyor.");
+  await expect(newChat).toBeVisible();
+
+  await newChat.click();
+  await expect(log(page)).toContainText("Merhaba.");
+  await expect(log(page)).not.toContainText("Uçuşunuz rötarlı görünüyor.");
+  await expect(newChat).toHaveCount(0);
+
+  await send(page, "Biletlerimi göster");
+  await expect(log(page)).toContainText("Biletlerinize bakıldı");
+
+  // After reload, only the fresh conversation is shown and sample bookings remain intact.
+  await visit(page, "/bookings");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(3);
+  await page.getByRole("button", { name: "Asistanı aç" }).first().click();
+  await expect(log(page)).toContainText("Biletlerinize bakıldı");
+  await expect(log(page)).not.toContainText("Uçuşunuz rötarlı görünüyor.");
+
+  // Both conversations are preserved and readable separately in /admin.
+  await visit(page, "/admin");
+  await page.getByLabel("Şifre").fill("e2e-admin-password");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(page.getByRole("heading", { name: "Konuşmalar" })).toBeVisible();
+  const rows = page.locator("tbody tr");
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(2);
+
+  await rows.nth(0).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Konuşma", exact: true })).toBeVisible();
+  const firstText = await page.getByRole("main").innerText();
+  await page.getByRole("link", { name: "Tüm konuşmalar" }).click();
+  await expect(page.getByRole("heading", { name: "Konuşmalar", exact: true })).toBeVisible();
+  await rows.nth(1).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Konuşma", exact: true })).toBeVisible();
+  const secondText = await page.getByRole("main").innerText();
+  // Each archived conversation holds only its own prompt, not the other's.
+  const firstHasDelay = firstText.includes("Yarınki uçuşumda rötar var mı?");
+  if (firstHasDelay) {
+    expect(firstText).not.toContain("Biletlerimi göster");
+    expect(secondText).toContain("Biletlerimi göster");
+    expect(secondText).not.toContain("Yarınki uçuşumda rötar var mı?");
+  } else {
+    expect(firstText).toContain("Biletlerimi göster");
+    expect(secondText).toContain("Yarınki uçuşumda rötar var mı?");
+    expect(secondText).not.toContain("Biletlerimi göster");
+  }
+});

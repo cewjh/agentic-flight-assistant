@@ -14,6 +14,7 @@ import { rejectOpenActions, rejectPendingAction } from "../domain/pending-action
 import { KB_INSTANCE } from "../kb/documents.ts";
 import { searchKnowledge } from "../kb/search.ts";
 import { logError } from "../log.ts";
+import { recordConversationMessage, resolveConversationSession } from "../session/conversations.ts";
 import { consumeMessage, type MESSAGE_LIMITS } from "../session/quota.ts";
 import { getSettings } from "../settings.ts";
 import { type ChatErrorCode, chatErrorCode } from "./errors.ts";
@@ -40,9 +41,9 @@ function errorResponse(errorText: ChatErrorCode): Response {
   });
 }
 
-/** One instance per guest session. The Worker picks it from the cookie, so `name` is trusted. */
+/** One instance per conversation. The Worker picks it from the session, so `name` is trusted. */
 export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
-  // The name is the session ID, which must not reach the browser.
+  // The name is the conversation ID, which must not reach the browser.
   static override options = { sendIdentityOnConnect: false };
   override maxPersistedMessages = 100;
   /**
@@ -95,19 +96,20 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
 
   private async answer(options?: OnChatMessageOptions) {
     const db = createDb(this.env.DB);
-    const sessionId = this.name;
+    const conversationId = this.name;
+    const sessionId = await resolveConversationSession(db, conversationId);
 
     const settings = await getSettings(db);
-    const refusal = await this.countMessage(db, settings, options);
+    const refusal = await this.countMessage(db, sessionId, conversationId, settings, options);
     if (refusal) return errorResponse(refusal);
     // A new message replaces an unanswered card.
     if (!options?.continuation) await rejectOpenActions(db, sessionId);
-    await this.closeDeclined(db);
+    await this.closeDeclined(db, sessionId);
 
     const messages = modelHistory(this.messages);
     if (messages.length === 0) return errorResponse("MESSAGE_TOO_LONG");
 
-    const context = { db, sessionId };
+    const context = { db, sessionId, conversationId };
     const write = writeTools(context);
 
     const result = streamText({
@@ -150,6 +152,8 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
    */
   private async countMessage(
     db: Db,
+    sessionId: string,
+    conversationId: string,
     limits: typeof MESSAGE_LIMITS,
     options?: OnChatMessageOptions,
   ) {
@@ -161,16 +165,18 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
       await storage.put(COUNTED, { ...last, turns: last.turns + 1 });
       return;
     }
-    const counted = await consumeMessage(db, this.name, Date.now(), limits);
+    const now = Date.now();
+    const counted = await consumeMessage(db, sessionId, now, limits);
     if (!counted.ok) return counted.code as ChatErrorCode;
+    await recordConversationMessage(db, sessionId, conversationId, now);
     await storage.put(COUNTED, { requestId, turns: 0 });
   }
 
   /** Marks the actions the user has just declined, so their rows do not stay open. */
-  private async closeDeclined(db: Db) {
+  private async closeDeclined(db: Db, sessionId: string) {
     for (const part of this.messages.at(-1)?.parts ?? []) {
       if (isToolUIPart(part) && part.approval?.approved === false) {
-        const key = { sessionId: this.name, toolCallId: part.toolCallId };
+        const key = { sessionId, toolCallId: part.toolCallId };
         await rejectPendingAction(db, key, Date.now());
       }
     }

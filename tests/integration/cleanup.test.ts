@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   actionReceipts,
   bookings,
+  conversations,
   flights,
   pendingActions,
   sessions,
@@ -13,7 +14,11 @@ import {
 import { createSampleBookings } from "../../server/domain/bookings.ts";
 import { commitPendingAction, preparePendingAction } from "../../server/domain/pending-actions.ts";
 import { DAY_MS } from "../../server/domain/time.ts";
-import { deleteExpiredSessions, findExpiredSessions } from "../../server/session/cleanup.ts";
+import {
+  deleteExpiredSessions,
+  findExpiredSessions,
+  findSessionConversations,
+} from "../../server/session/cleanup.ts";
 import { runDailyJob } from "../../server/session/daily.ts";
 import worker from "../../workers/app.ts";
 import { db, freshDatabase, NOW } from "./setup.ts";
@@ -174,4 +179,52 @@ test("the cron trigger runs the daily job", async () => {
     return (await restarted.fetch(url)).json();
   };
   await expect.poll(() => history().catch(() => "restarting")).toEqual([]);
+});
+
+test("deletes all conversation DOs for an expired session and keeps it if one fails", async () => {
+  await db.insert(conversations).values([
+    { id: "alice-c1", sessionId: "alice", messageCount: 1, createdAt: NOW, lastSeenAt: NOW },
+    { id: "alice-c2", sessionId: "alice", messageCount: 1, createdAt: NOW, lastSeenAt: NOW },
+  ]);
+  const deleted: string[] = [];
+  const failSecond = async (id: string) => {
+    if (id === "alice-c2") throw new Error("boom");
+    deleted.push(id);
+  };
+  await expect(runDailyJob(db, LATER, failSecond)).rejects.toThrow("The daily job failed.");
+  // alice stays because alice-c2 failed; bob is removed cleanly.
+  expect(await ids()).toEqual(["alice"]);
+  expect(await db.$count(conversations)).toBe(2);
+
+  deleted.length = 0;
+  await runDailyJob(db, LATER, async (id) => {
+    deleted.push(id);
+  });
+  expect(deleted.sort()).toEqual(["alice-c1", "alice-c2"]);
+  expect(await ids()).toEqual([]);
+  expect(await db.$count(conversations)).toBe(0);
+});
+
+test("findSessionConversations handles more than 100 sessions via json_each", async () => {
+  await db.$client
+    .prepare(
+      `INSERT INTO sessions (id, token_hash, created_at, last_seen_at)
+       SELECT 'bulk-' || value, 'bulk-' || value, ?1, ?1
+       FROM json_each(?2)`,
+    )
+    .bind(NOW, JSON.stringify([...Array(120).keys()]))
+    .run();
+  await db.$client
+    .prepare(
+      `INSERT INTO conversations (id, session_id, message_count, created_at, last_seen_at)
+       SELECT 'conv-' || value, 'bulk-' || value, 1, ?1, ?1
+       FROM json_each(?2)`,
+    )
+    .bind(NOW, JSON.stringify([...Array(120).keys()]))
+    .run();
+  const sessionIds = Array.from({ length: 120 }, (_, i) => `bulk-${i}`);
+  const found = await findSessionConversations(db, sessionIds);
+  expect(found.size).toBe(120);
+  expect(found.get("bulk-0")).toEqual(["conv-0"]);
+  expect(found.get("bulk-119")).toEqual(["conv-119"]);
 });

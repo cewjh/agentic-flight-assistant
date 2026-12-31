@@ -5,7 +5,8 @@ import { action as login } from "../../app/routes/admin/login.ts";
 import { action as logout } from "../../app/routes/admin/logout.ts";
 import { listConversations, messagesToday, toolSummary } from "../../server/admin/activity.ts";
 import { ADMIN_TTL_MS, clientOf, isAdmin, LOGIN_LIMITS, logIn } from "../../server/admin/auth.ts";
-import { adminLoginAttempts, appSettings } from "../../server/db/schema.ts";
+import { adminLoginAttempts, appSettings, sessions, toolEvents } from "../../server/db/schema.ts";
+import { startNewConversation } from "../../server/session/conversations.ts";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "../../server/settings.ts";
 import { ask, ORIGIN } from "./chat.ts";
 import { db, NOW } from "./setup.ts";
@@ -146,6 +147,56 @@ describe("signed in", () => {
     const shown = JSON.stringify(await page("tools")?.loader?.({ request, params: {} }));
     expect(shown).toContain("list_my_bookings");
     expect(shown).not.toContain("alice");
+  });
+
+  test("lists old and new conversations separately and strips both IDs from tools", async () => {
+    await ask("alice", "biletlerim");
+    const rotated = await startNewConversation(db, "alice", Date.now());
+    expect(rotated.ok).toBe(true);
+    if (!rotated.ok) return;
+    const secondId = rotated.data.conversationId;
+    await ask("alice", "bagaj");
+
+    const list = await listConversations(db);
+    expect(list).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "alice", toolCalls: 1, failures: 0 }),
+        expect.objectContaining({ id: secondId, toolCalls: 1, failures: 1 }),
+      ]),
+    );
+    expect(await messagesToday(db, Date.now())).toBe(2);
+
+    const request = new Request(`${ORIGIN}/admin`, { headers: { Cookie: await signIn() } });
+    const oldView = await page("conversation")?.loader?.({ request, params: { id: "alice" } });
+    const newView = await page("conversation")?.loader?.({ request, params: { id: secondId } });
+    expect(JSON.stringify(oldView)).toContain("biletlerim");
+    expect(JSON.stringify(oldView)).not.toContain("bagaj");
+    expect(JSON.stringify(newView)).toContain("bagaj");
+    expect(JSON.stringify(newView)).not.toContain("biletlerim");
+
+    const toolsShown = JSON.stringify(await page("tools")?.loader?.({ request, params: {} }));
+    expect(toolsShown).not.toContain("alice");
+    expect(toolsShown).not.toContain(secondId);
+  });
+
+  test("lists legacy pre-migration sessions and counts legacy tool events", async () => {
+    await db
+      .update(sessions)
+      .set({ activeConversationId: null, messageCount: 2, countDate: "2027-01-10" })
+      .where(eq(sessions.id, "bob"));
+    await db.insert(toolEvents).values({
+      sessionId: "bob",
+      conversationId: null,
+      tool: "list_my_bookings",
+      ok: false,
+      code: "INTERNAL_ERROR",
+      durationMs: 12,
+      createdAt: NOW,
+    });
+    const list = await listConversations(db);
+    expect(list).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: "bob", toolCalls: 1, failures: 1 })]),
+    );
   });
 
   test("another site cannot send a form", async () => {

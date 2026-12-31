@@ -1,32 +1,60 @@
 // Read-only views of what visitors and the assistant did.
-import { avg, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, avg, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { sessions, toolEvents } from "../db/schema.ts";
+import { conversations, sessions, toolEvents } from "../db/schema.ts";
 import { istanbulDate } from "../domain/time.ts";
 
 const LIST_LIMIT = 50;
 
-/** The latest sessions that wrote at least one message. */
+/** The latest conversations that wrote at least one message, including pre-migration sessions. */
 export async function listConversations(db: Db) {
-  return await db
-    .select({
-      id: sessions.id,
-      startedAt: sessions.createdAt,
-      lastSeenAt: sessions.lastSeenAt,
-      toolCalls: count(toolEvents.sessionId),
-      failures: sql<number>`COALESCE(SUM(${toolEvents.ok} = 0), 0)`,
-    })
-    .from(sessions)
-    .leftJoin(toolEvents, eq(toolEvents.sessionId, sessions.id))
-    .where(isNotNull(sessions.countDate))
-    .groupBy(sessions.id)
-    .orderBy(desc(sessions.lastSeenAt))
-    .limit(LIST_LIMIT);
+  const { results } = await db.$client
+    .prepare(
+      `SELECT conv.id,
+         conv.started_at AS startedAt,
+         conv.last_seen_at AS lastSeenAt,
+         (SELECT COUNT(*) FROM tool_events e WHERE e.conversation_id = conv.id)
+           + (SELECT COUNT(*) FROM tool_events e WHERE e.conversation_id IS NULL AND e.session_id = conv.id) AS toolCalls,
+         (SELECT COALESCE(SUM(e.ok = 0), 0) FROM tool_events e WHERE e.conversation_id = conv.id)
+           + (SELECT COALESCE(SUM(e.ok = 0), 0) FROM tool_events e WHERE e.conversation_id IS NULL AND e.session_id = conv.id) AS failures
+       FROM (
+         SELECT id, created_at AS started_at, last_seen_at
+         FROM conversations
+         WHERE message_count > 0
+         UNION ALL
+         SELECT s.id, s.created_at AS started_at, s.last_seen_at
+         FROM sessions s
+         WHERE s.count_date IS NOT NULL AND s.active_conversation_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.id = s.id)
+       ) conv
+       ORDER BY conv.last_seen_at DESC
+       LIMIT ?1`,
+    )
+    .bind(LIST_LIMIT)
+    .all<{
+      id: string;
+      startedAt: number;
+      lastSeenAt: number;
+      toolCalls: number;
+      failures: number;
+    }>();
+  return results;
 }
 
-export async function sessionExists(db: Db, id: string): Promise<boolean> {
+export async function conversationExists(db: Db, id: string): Promise<boolean> {
+  const conv = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.id, id))
+    .get();
+  if (conv) return true;
+  // Legacy sessions created before the conversations table existed.
   return Boolean(
-    await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, id)).get(),
+    await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(and(eq(sessions.id, id), isNull(sessions.activeConversationId)))
+      .get(),
   );
 }
 

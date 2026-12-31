@@ -15,6 +15,13 @@
       "when": 1798662523734,
       "tag": "0001_volatile_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798676758038,
+      "tag": "0002_busy_leopardon",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { getAgentByName } from "agents";
 import { isToolUIPart, type UIMessage } from "ai";
 import { Link } from "react-router";
-import { sessionExists } from "../../../server/admin/activity.ts";
+import { conversationExists } from "../../../server/admin/activity.ts";
 import { requireAdmin } from "../../../server/admin/auth.ts";
 import { createDb } from "../../../server/db/client.ts";
 import { RichText } from "../../chat/rich-text.tsx";
@@ -36,7 +36,7 @@ function toEntries(messages: UIMessage[]): Entry[] {
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
   // Asking for an unknown agent would create it.
-  if (!(await sessionExists(createDb(env.DB), params.id))) {
+  if (!(await conversationExists(createDb(env.DB), params.id))) {
     throw new Response("Not found", { status: 404 });
   }
   const agent = await getAgentByName(env.FlightAgent, params.id);

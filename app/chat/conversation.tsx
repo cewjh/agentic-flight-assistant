@@ -123,20 +123,24 @@ const FAILURES_PER_CHECK = 3;
 const STOP_DELAY_MS = 500;
 
 export function Conversation({
+  agentName = "me",
   request,
   onRequestSent,
   onRefused,
+  onStateChange,
 }: {
+  agentName?: string;
   request?: PageRequest;
   onRequestSent: () => void;
   /** The server keeps refusing the connection, which it does when the session is gone. */
   onRefused: () => void;
+  onStateChange?: (state: { hasMessages: boolean; busy: boolean }) => void;
 }) {
   const [connected, setConnected] = useState(false);
   const [failures, setFailures] = useState(0);
   const agent = useAgent({
     agent: "flight-agent",
-    name: "me",
+    name: agentName,
     onOpen: () => {
       setConnected(true);
       setFailures(0);
@@ -152,6 +156,10 @@ export function Conversation({
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const { list, onScroll, followAgain } = useStickToEnd(messages);
+
+  useEffect(() => {
+    onStateChange?.({ hasMessages: messages.length > 0, busy });
+  }, [messages.length, busy, onStateChange]);
 
   useEffect(() => {
     if (failures > 0 && failures % FAILURES_PER_CHECK === 0) onRefused();

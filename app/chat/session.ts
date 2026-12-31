@@ -106,3 +106,14 @@ export async function ensureSession(
   if (!created.ok) throw new Error(`Session was not created: ${created.status}`);
   return { isNew: true };
 }
+
+/** Switches the session to a fresh conversation without clearing prior history or bookings. */
+export async function startNewConversation(): Promise<"ok" | "expired" | "failed"> {
+  try {
+    const response = await fetch("/api/conversations", { method: "POST" });
+    if (response.status === 401) return "expired";
+    return response.ok ? "ok" : "failed";
+  } catch {
+    return "failed";
+  }
+}

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { errorText, toolLabel } from "../../../app/chat/labels.ts";
+import { ChatHeader } from "../../../app/chat/panel.tsx";
 import { RichText } from "../../../app/chat/rich-text.tsx";
 import type { ToolPart } from "../../../app/chat/types.ts";
 
@@ -45,4 +46,38 @@ test("assistant text shows bold and lists, and never raw HTML", () => {
   expect(html).toContain("<strong>YLK 103</strong>");
   expect(html).toContain("&lt;img src=x&gt;");
   expect(html).not.toContain("- &lt;");
+});
+
+describe("chat header", () => {
+  const render = (props: { canReset: boolean; busy?: boolean; resetting?: boolean }) =>
+    renderToStaticMarkup(
+      <ChatHeader
+        canReset={props.canReset}
+        busy={props.busy ?? false}
+        resetting={props.resetting ?? false}
+        onReset={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+  test("hides new conversation button when there are no messages", () => {
+    const html = render({ canReset: false });
+    expect(html).not.toContain("Yeni sohbet");
+    expect(html).toContain("Kapat");
+  });
+
+  test("shows enabled new conversation button when idle with messages", () => {
+    const html = render({ canReset: true });
+    expect(html).toContain("Yeni sohbet");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Yeni sohbet/);
+  });
+
+  test("disables new conversation button while busy or resetting", () => {
+    expect(render({ canReset: true, busy: true })).toMatch(
+      /<button[^>]*disabled=""[^>]*>Yeni sohbet/,
+    );
+    expect(render({ canReset: true, resetting: true })).toMatch(
+      /<button[^>]*disabled=""[^>]*>Yeni sohbet/,
+    );
+  });
 });

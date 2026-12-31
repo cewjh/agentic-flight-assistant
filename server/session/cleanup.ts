@@ -21,6 +21,32 @@ export async function findExpiredSessions(
   return rows.map((row) => row.id);
 }
 
+/** All conversation DO IDs belonging to each session, falling back to the session ID itself. */
+export async function findSessionConversations(
+  db: Db,
+  sessionIds: string[],
+): Promise<Map<string, string[]>> {
+  const bySession = new Map<string, string[]>();
+  if (sessionIds.length === 0) return bySession;
+  const { results } = await db.$client
+    .prepare(
+      `SELECT id, session_id AS sessionId
+       FROM conversations
+       WHERE session_id IN (SELECT value FROM json_each(?1))`,
+    )
+    .bind(JSON.stringify(sessionIds))
+    .all<{ id: string; sessionId: string }>();
+  for (const row of results) {
+    const list = bySession.get(row.sessionId) ?? [];
+    list.push(row.id);
+    bySession.set(row.sessionId, list);
+  }
+  for (const sessionId of sessionIds) {
+    if (!bySession.has(sessionId)) bySession.set(sessionId, [sessionId]);
+  }
+  return bySession;
+}
+
 /**
  * Deletes those of the sessions that are still expired and returns the seats their bookings hold,
  * in one transaction. Bookings and pending actions go with the session.

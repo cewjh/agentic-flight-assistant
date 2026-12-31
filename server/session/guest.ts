@@ -2,7 +2,7 @@
 // and the session ID never leaves the server.
 import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { sessions } from "../db/schema.ts";
+import { conversations, sessions } from "../db/schema.ts";
 import { createSampleBookings } from "../domain/bookings.ts";
 import { generateFlights } from "../domain/flights.ts";
 import { fail, ok, type Result } from "../domain/result.ts";
@@ -72,12 +72,22 @@ export async function createGuestSession(
 ): Promise<Result<{ token: string; sessionId: string }>> {
   const token = newToken();
   const sessionId = crypto.randomUUID();
-  await db.insert(sessions).values({
-    id: sessionId,
-    tokenHash: await hashToken(token),
-    createdAt: now,
-    lastSeenAt: now,
-  });
+  await db.batch([
+    db.insert(sessions).values({
+      id: sessionId,
+      tokenHash: await hashToken(token),
+      activeConversationId: sessionId,
+      createdAt: now,
+      lastSeenAt: now,
+    }),
+    db.insert(conversations).values({
+      id: sessionId,
+      sessionId,
+      messageCount: 0,
+      createdAt: now,
+      lastSeenAt: now,
+    }),
+  ]);
   let created = false;
   try {
     let samples = await createSampleBookings(db, sessionId, now);

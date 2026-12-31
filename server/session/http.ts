@@ -2,6 +2,7 @@
 import type { Db } from "../db/client.ts";
 import { getPendingAction } from "../domain/pending-actions.ts";
 import { type ErrorCode, type Failure, fail } from "../domain/result.ts";
+import { startNewConversation } from "./conversations.ts";
 import { createGuestSession, getSession, isSameOrigin, readToken, sessionCookie } from "./guest.ts";
 import { verifyTurnstile } from "./turnstile.ts";
 
@@ -68,6 +69,25 @@ export async function handleSessionRequest(
   const created = await createGuestSession(db, now);
   if (!created.ok) return failure(503, created);
   return success({}, 201, { "Set-Cookie": sessionCookie(created.data.token) });
+}
+
+/** POST /api/conversations: starts a fresh conversation without clearing prior history or quota. */
+export async function handleNewConversationRequest(
+  request: Request,
+  { db, now }: { db: Db; now: number },
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405, headers: { Allow: "POST", ...NO_STORE } });
+  }
+  if (!isSameOrigin(request)) {
+    return failure(403, fail("FORBIDDEN_ORIGIN", "Cross-origin requests are not allowed."));
+  }
+  const session = await getSession(request, db, now);
+  if (!session) return failure(401, fail("UNAUTHENTICATED", "There is no valid session."));
+
+  const result = await startNewConversation(db, session.id, now);
+  if (!result.ok) return failure(401, result);
+  return success({}, result.data.created ? 201 : 200);
 }
 
 /** GET /api/pending-actions/:toolCallId: what the approval card shows. */

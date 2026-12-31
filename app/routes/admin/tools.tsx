@@ -9,8 +9,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request, env, Date.now());
   const db = createDb(env.DB);
   const [summary, events] = await Promise.all([toolSummary(db), recentToolEvents(db)]);
-  // The session ID stays on the server; this page does not need it.
-  return { summary, events: events.map(({ sessionId, ...event }) => event) };
+  // Session and conversation IDs stay on the server; this page does not need them.
+  return { summary, events: events.map(({ sessionId, conversationId, ...event }) => event) };
 }
 
 export default function Tools({ loaderData: { summary, events } }: Route.ComponentProps) {

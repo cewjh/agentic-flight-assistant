@@ -1,10 +1,11 @@
 import { getAgentByName } from "agents";
 import { createDb } from "../db/client.ts";
+import { getActiveConversationId } from "../session/conversations.ts";
 import { authorizeAgentRequest } from "../session/guest.ts";
 
 /**
- * Connects the chat to the agent of the cookie's session. The agent name in the URL is ignored.
- * Only the socket and the stored conversation are reachable; the SDK has more routes.
+ * Connects the chat to the active conversation agent of the cookie's session. The agent name in
+ * the URL is ignored. Only the socket and the stored conversation are reachable.
  */
 export async function handleAgentRequest(request: Request, env: Cloudflare.Env): Promise<Response> {
   const isSocket = request.headers.get("Upgrade")?.toLowerCase() === "websocket";
@@ -15,10 +16,16 @@ export async function handleAgentRequest(request: Request, env: Cloudflare.Env):
   const isHistory = request.method === "GET" && path?.[1] !== undefined;
   if (!path || (!isSocket && !isHistory)) return new Response("Not found", { status: 404 });
 
-  const session = await authorizeAgentRequest(request, createDb(env.DB), Date.now());
+  const db = createDb(env.DB);
+  const session = await authorizeAgentRequest(request, db, Date.now());
   if (session instanceof Response) return session;
-  const agent = await getAgentByName(env.FlightAgent, session.id);
-  return agent.fetch(request);
+  const conversationId = await getActiveConversationId(db, session.id);
+  const agent = await getAgentByName(env.FlightAgent, conversationId);
+  const response = await agent.fetch(request);
+  if (!isHistory) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(response.body, { status: response.status, headers });
 }
 
 /** Removes the stored conversation of a session. */

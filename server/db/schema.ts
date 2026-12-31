@@ -7,6 +7,7 @@ export const sessions = sqliteTable(
   {
     id: text("id").primaryKey(),
     tokenHash: text("token_hash").notNull().unique(),
+    activeConversationId: text("active_conversation_id"),
     messageCount: integer("message_count").notNull().default(0),
     countDate: text("count_date"),
     createdAt: integer("created_at").notNull(),
@@ -16,6 +17,23 @@ export const sessions = sqliteTable(
     // Covers the site-wide daily total.
     index("sessions_count_date_idx").on(t.countDate, t.messageCount),
     index("sessions_last_seen_idx").on(t.lastSeenAt),
+  ],
+);
+
+export const conversations = sqliteTable(
+  "conversations",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    messageCount: integer("message_count").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+  },
+  (t) => [
+    index("conversations_session_idx").on(t.sessionId),
+    index("conversations_last_seen_idx").on(t.lastSeenAt),
   ],
 );
 
@@ -129,6 +147,7 @@ export const toolEvents = sqliteTable(
     sessionId: text("session_id")
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id"),
     tool: text("tool").notNull(),
     ok: integer("ok", { mode: "boolean" }).notNull(),
     code: text("code"),
@@ -137,6 +156,7 @@ export const toolEvents = sqliteTable(
   },
   (t) => [
     index("tool_events_session_idx").on(t.sessionId),
+    index("tool_events_conversation_idx").on(t.conversationId),
     index("tool_events_created_idx").on(t.createdAt),
   ],
 );
