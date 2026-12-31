@@ -72,7 +72,7 @@ Expected failures return `{ ok: false, code, message, retryable, nextStep? }` in
 ### 4. Hybrid RAG Knowledge Base (Cloudflare AI Search)
 
 - **Dual instances & Turkish retrieval ([`search.ts`](./server/kb/search.ts), [`documents.ts`](./server/kb/documents.ts)):** Twelve Turkish markdown documents under `kb/` (baggage, fares, check-in, delays/cancellations, date changes, Istanbul Airport, pets, children/pregnancy, special assistance, prohibited items) sync to separate `kb` (production) and `kb-dev` (development/eval) AI Search instances via `pnpm kb:sync`.
-- **Scoring & hallucination guard:** Uses `@cf/baai/bge-m3` embeddings with `trigram` keyword matching (`keyword_match_mode: "or"`, caching and reranking off). Benchmarked on 10 Turkish questions, `trigram` outperformed `porter` on rank-1 hits (`8/10` vs `7/10`, both `9/10` top-3). Passages with `vector_score < 0.35` are dropped in code so filler-word keyword hits never induce fabricated rules.
+- **Scoring & hallucination guard:** Uses `@cf/baai/bge-m3` **zero-shot** (no domain fine-tuning on the 12-file / `15.4 KB` / `2,087`-word corpus to avoid overfitting and embedding space collapse) paired with `trigram` keyword matching (`keyword_match_mode: "or"`, caching and reranking off). Benchmarked on 10 Turkish questions, `trigram` outperformed `porter` on rank-1 hits (`8/10` vs `7/10`). In the decoupled `kb-dev` retrieval benchmark, it reached **`Hit@1 8/10 (0.800)`**, **`Recall@3 10/10 (1.000)`**, **`Recall@5 10/10 (1.000)`**, and **`MRR 0.883`**. Passages with `vector_score < 0.35` are dropped in code to filter weak low-similarity hits; because 4 out-of-scope domain-overlapping probes showed `0/4` empty rejection at `0.35`, generator-level abstention (verified by Eval #15) serves as the required second defense layer.
 
 ### 5. Schema-Enforced Read-Only GenUI (`show_comparison`)
 
@@ -125,9 +125,9 @@ Expected failures return `{ ok: false, code, message, retryable, nextStep? }` in
 | **Single TypeScript package + Worker (`cf` CLI)** | Python / LangGraph backend or Wrangler | Shared domain types across SSR, API, DO, and evals with one deploy target. Uses Cloudflare's `cf` CLI directly with no Wrangler config file. |
 | **AI SDK v7 `toolApproval` + D1 `pending_actions` / `action_receipts`** | Prompt-only confirmation or typing `"yes"` | Natural-language confirmation is ambiguous and vulnerable to prompt injection. Server-side records guarantee exact amounts and single execution. |
 | **Pure `server/domain/` policy & refund math** | Letting the LLM compute refunds/fees | LLMs usually get arithmetic right; `"usually"` is unacceptable for financial amounts. Zero AI/React imports keep domain rules trivial to unit test. |
-| **Cloudflare AI Search (`bge-m3` + `trigram`)** | Manual Vectorize pipeline or single-DB vectors | Managed chunking, embeddings, and hybrid search remove boilerplate. Trade-off: no local emulator (`pnpm dev` hits remote `kb-dev`; `dev:fake` runs offline). |
+| **Cloudflare AI Search (`bge-m3` + `trigram`)** | Manual Vectorize pipeline or fine-tuned embeddings | Managed chunking, embeddings, and hybrid search remove boilerplate; zero-shot `bge-m3` avoids overfitting on the small 12-doc (`15.4 KB`) corpus. Trade-off: no local emulator (`pnpm dev` hits remote `kb-dev`; `dev:fake` runs offline). |
 | **Typed React cards + constrained `json-render` on one view** | Google A2UI or LLM-rendered approval cards | Approval and ticket cards stay deterministic React components; `json-render` handles layout only on comparisons without A2UI's extra protocol layer. |
-| **Code-scored Vitest evals + eval-only Langfuse + native OTLP** | LLM-as-a-judge, DeepEval, or Langfuse inside Worker | Assertions check final D1 state, called tools, and kuruş amounts deterministically on free quota; Langfuse stays completely out of the production bundle. |
+| **Code-scored Vitest evals + eval-only Langfuse + native OTLP** | LLM-as-a-judge in CI, DeepEval, or Langfuse inside Worker | CI assertions check final D1 state, called tools, and kuruş amounts deterministically with zero judge cost or Python deps; Langfuse stays outside the production bundle. A separate offline `ragas 0.4.4` snapshot additionally audits RAG retrieval and faithfulness quality. |
 | **`gemini-3.5-flash-lite` at `thinkingLevel: "medium"`** | `thinkingLevel: "low"` | Benchmark showed `medium` reached `45/45` vs `43/45` for `low` at `+1.0 s` per scenario—avoiding a wrong-flight move and a missing-knowledge hallucination. |
 
 ---
@@ -148,6 +148,22 @@ Expected failures return `{ ok: false, code, message, retryable, nextStep? }` in
 | :--- | ---: | ---: | :--- |
 | **`medium`** *(shipped)* | **`45/45`** | `7.8 s` | After tightening assertions on the 4 security scenarios and re-running 3× each: **`12/12`**. |
 | `low` | `43/45` | `6.8 s` | Moved a booking to the wrong flight once and failed to admit missing KB information once. |
+
+**Offline RAG retrieval & RAGAS benchmark (`2026-12-31`, `kb-dev`, 10 Turkish KB queries + 4 out-of-scope probes):**
+
+| Evaluation Layer | Metric | Score | Notes |
+| :--- | :--- | ---: | :--- |
+| **Decoupled Retrieval** (`@cf/baai/bge-m3` zero-shot + `trigram`, `MIN_VECTOR_SCORE = 0.35`) | `Hit@1` | `0.800` (`8/10`) | `keyword_match_mode: "or"`, caching and reranking off |
+| **Decoupled Retrieval** | `Recall@3` | `1.000` (`10/10`) | All 10 gold documents retrieved in top 3 |
+| **Decoupled Retrieval** | `Recall@5` | `1.000` (`10/10`) | All 10 gold documents retrieved in top 5 |
+| **Decoupled Retrieval** | `MRR` | `0.883` | Q4 ranked 3rd, Q9 ranked 2nd |
+| **Decoupled Retrieval** | `Negative empty rejection` | `0/4` | Shared airline/airport vocabulary pushed out-of-scope scores `>= 0.35`; mitigated by generator-level abstention (Eval #15) |
+| **Official `ragas 0.4.4`** (`10/10` valid, `0 NaN`) | `Context Precision` | `0.878` | `min 0.333`, `max 1.000` |
+| **Official `ragas 0.4.4`** | `Context Recall` | `0.933` | `min 0.667`, `max 1.000` |
+| **Official `ragas 0.4.4`** | `Faithfulness` | `0.980` | `min 0.800`, `max 1.000` (`9/10` scored `1.000`) |
+| **Official `ragas 0.4.4`** | `Answer Relevancy` | `0.776` | `min 0.677`, `max 0.839` (Q02 scored with `strictness=1` for single-candidate model compatibility) |
+
+*Methodology note:* This RAGAS audit was run offline in an isolated environment—zero Python dependencies or LLM-judge runtime costs were added to the repository or CI. Generator: `gemini-3.5-flash-lite` (`thinkingLevel: "medium"`); judge LLM: `gemini-3.8-flash`; internal Answer Relevancy cosine ruler: `models/gemini-embedding-001` (evaluation-only, not used in production).
 
 - **Observability split:** Production agent turns emit spans via Cloudflare's native `env.OTLP` binding and `cloudflareTelemetry({ tracing: this.tracing })` (`systemInstructions: false`, `tools: false`), while `evals/` exports experiment runs to Langfuse JS v6 (`6.3.0`) strictly outside the Worker bundle.
 

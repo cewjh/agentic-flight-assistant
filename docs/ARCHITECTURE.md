@@ -88,7 +88,7 @@ sequenceDiagram
 
 ## Knowledge base
 
-Documents under `kb/` are uploaded to AI Search, which chunks them and embeds them with `bge-m3`. Retrieval combines vector and keyword matching. Passages with a vector score below 0.35 are dropped so the agent says it does not know rather than fabricating answers.
+Documents under `kb/` are uploaded to AI Search, which chunks them and embeds them with **zero-shot `@cf/baai/bge-m3`** paired with `trigram` hybrid keyword matching (`keyword_match_mode: "or"`, caching and reranking off). The 12-file corpus (`15.4 KB`, `2,087` words) is intentionally not fine-tuned to avoid overfitting and embedding space collapse. Passages with a vector score below `0.35` are dropped in code to filter weak low-similarity matches; because shared airline and airport terms can still push out-of-scope queries above `0.35` (`0/4` empty rejection across 4 negative probes), generator-level abstention (verified in Eval #15) serves as the required second defense layer.
 
 There are two instances: live uses `kb`, development and evals use `kb-dev`. Documents uploaded via the admin panel go to `kb` in production.
 
@@ -127,6 +127,22 @@ Evals are scored by code rather than an LLM: final database state, called tools,
 `low` moved a booking to the wrong flight once and failed to admit missing knowledge once. Therefore `medium` is used.
 
 After this measurement, assertions for the four security scenarios were tightened and re-run 3 times each with `medium`: 12/12.
+
+**Offline RAG retrieval & RAGAS benchmark (2026-12-31, `kb-dev`, 10 Turkish KB queries + 4 out-of-scope probes):**
+
+| Layer | Metric | Score | Notes |
+| --- | --- | ---: | --- |
+| Retrieval (`@cf/baai/bge-m3` zero-shot + `trigram`) | `Hit@1` | `0.800` (8/10) | `MIN_VECTOR_SCORE = 0.35`, `keyword_match_mode: "or"` |
+| Retrieval | `Recall@3` | `1.000` (10/10) | All 10 gold documents in top 3 |
+| Retrieval | `Recall@5` | `1.000` (10/10) | All 10 gold documents in top 5 |
+| Retrieval | `MRR` | `0.883` | Q4 ranked 3rd, Q9 ranked 2nd |
+| Retrieval | `Negative empty rejection` | `0/4` | Shared domain terms scored `>= 0.35`; Eval #15 guards abstention |
+| `ragas 0.4.4` (10/10 valid, `0 NaN`) | `Context Precision` | `0.878` | min `0.333`, max `1.000` |
+| `ragas 0.4.4` | `Context Recall` | `0.933` | min `0.667`, max `1.000` |
+| `ragas 0.4.4` | `Faithfulness` | `0.980` | min `0.800`, max `1.000` (9/10 scored `1.000`) |
+| `ragas 0.4.4` | `Answer Relevancy` | `0.776` | min `0.677`, max `0.839` (Q02 used `strictness=1`) |
+
+Run offline in an isolated environment so CI and the repository stay free of Python dependencies and LLM-judge runtime cost. Generator: `gemini-3.5-flash-lite` (`medium`); judge LLM: `gemini-3.8-flash`; Answer Relevancy cosine ruler: `models/gemini-embedding-001` (evaluation-only, not used in production).
 
 ## Deployment
 
