@@ -1,0 +1,74 @@
+[
+  {
+    "key": "repo--bagaj.md",
+    "title": "Bagaj kuralları",
+    "summary": "Kabin ve kayıtlı bagaj ağırlık/boyut sınırları, sıvı ve powerbank kuralları, ek bagaj ile kayıp/hasarlı bagaj kapsamı.",
+    "contentHash": "736e3b9d9b269439"
+  },
+  {
+    "key": "repo--check-in-ve-binis.md",
+    "title": "Check-in ve uçağa biniş saatleri",
+    "summary": "Check-in kontuar ve biniş kapısı açılış/kapanış saatleri, havalimanına geliş önerileri ve gerekli kimlik/pasaport belgeleri.",
+    "contentHash": "2ea95c57aacdc528"
+  },
+  {
+    "key": "repo--cocuk-ve-hamile-yolcular.md",
+    "title": "Çocuklu ve hamile yolcular",
+    "summary": "Bebek, çocuk ve aile ile seyahat kuralları, refakat şartı, çoklu yolcu biletlemesi ve hamilelik haftasına göre rapor kuralları.",
+    "contentHash": "2dfca57d22e4745b"
+  },
+  {
+    "key": "repo--evcil-hayvan.md",
+    "title": "Evcil hayvanla yolculuk",
+    "summary": "Kabinde kedi ve küçük köpek taşıma sınırları, çanta ölçüleri, yurt dışı belge/ülke kısıtları ve uçak altı taşıma kuralı.",
+    "contentHash": "75374f8a73437ced"
+  },
+  {
+    "key": "repo--gecikme-ve-iptal-edilen-ucus.md",
+    "title": "Rötar ve havayolunun iptal ettiği uçuşlar",
+    "summary": "Uçuş durumunu öğrenme, 180 dakika ve üzeri rötarda veya havayolu iptalinde tam iade hakkı, son süre ve kapsam dışı tazminatlar.",
+    "contentHash": "afec3771eed7a9b0"
+  },
+  {
+    "key": "repo--iletisim-ve-asistan.md",
+    "title": "İletişim ve sohbet asistanı",
+    "summary": "Yelkovan Hava Yolları iletişim kanalları, asistanın yapabildikleri ve yapamadıkları, onay kartı süreci ve demo uyarısı.",
+    "contentHash": "f9650088934f822c"
+  },
+  {
+    "key": "repo--iptal-ve-iade.md",
+    "title": "Bilet iptali ve iade",
+    "summary": "Basic ve Flex iptal kesintileri, 2 saat son süre, uzun rötar veya havayolu iptalinde tam iade ve değişiklik ücretinin iade kuralı.",
+    "contentHash": "80d9a1c86dafb74b"
+  },
+  {
+    "key": "repo--istanbul-havalimani.md",
+    "title": "İstanbul Havalimanı (İGA): ulaşım, otopark ve hizmetler",
+    "summary": "M11 metro, Havaist, İETT ve taksi ulaşımı, otopark ve vale, ücretsiz Wi-Fi, eczane, mescit, bebek odaları ve kayıp eşya ofisleri.",
+    "contentHash": "ec9775949828cabe"
+  },
+  {
+    "key": "repo--ozel-yardim.md",
+    "title": "Özel yardım ve erişilebilirlik",
+    "summary": "Tekerlekli sandalye desteği, akülü sandalye ve yürüme yardımcıları, görme/işitme engeli için rehber köpek ve sağlık raporu şartları.",
+    "contentHash": "cfad973d1ed5291b"
+  },
+  {
+    "key": "repo--tarih-degisikligi.md",
+    "title": "Uçuş tarihi ve saati değiştirme",
+    "summary": "Tarih/saat değişikliği koşulları, Basic ve Flex değişiklik ücretleri, fiyat farkı, 2 saat son süre ve rötar/iptal durumunda değişiklik.",
+    "contentHash": "b2f834046cd3b7c7"
+  },
+  {
+    "key": "repo--ucret-paketleri.md",
+    "title": "Ücret paketleri: Basic ve Flex",
+    "summary": "Basic ve Flex paketlerinin bagaj, iptal kesintisi ve tarih değişikliği karşılaştırması ile paket değiştirme ve koltuk seçimi kuralları.",
+    "contentHash": "9cea74d65293b9a3"
+  },
+  {
+    "key": "repo--yasakli-maddeler.md",
+    "title": "Uçakta yasak ve kısıtlı maddeler",
+    "summary": "Hiçbir bagajda taşınamayanlar, kabine alınamayan kesici/sıvı eşyalar, yalnızca kabinde taşınan piller ve yiyecek/ilaç kuralları.",
+    "contentHash": "63ae5e6e2c803848"
+  }
+]
