@@ -11,7 +11,8 @@ import {
 } from "ai";
 import { createDb, type Db } from "../db/client.ts";
 import { rejectOpenActions, rejectPendingAction } from "../domain/pending-actions.ts";
-import { KB_INSTANCE } from "../kb/documents.ts";
+import { createDbCatalogStore, getKnowledgeCatalog, hasIndexingDocuments } from "../kb/catalog.ts";
+import { KB_INSTANCE, syncIndexingStatuses } from "../kb/documents.ts";
 import { searchKnowledge } from "../kb/search.ts";
 import { logError } from "../log.ts";
 import { recordConversationMessage, resolveConversationSession } from "../session/conversations.ts";
@@ -99,7 +100,17 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
     const conversationId = this.name;
     const sessionId = await resolveConversationSession(db, conversationId);
 
-    const settings = await getSettings(db);
+    const now = Date.now();
+    if (await hasIndexingDocuments(db)) {
+      try {
+        // Awaited on its own: over the remote connection it is a promise that can fail by itself.
+        const store = await this.env.AI_SEARCH.get(KB_INSTANCE);
+        await syncIndexingStatuses(store, createDbCatalogStore(db), now);
+      } catch {
+        // AI Search may be temporarily unreachable or unavailable in local tests.
+      }
+    }
+    const [settings, catalog] = await Promise.all([getSettings(db), getKnowledgeCatalog(db, now)]);
     const refusal = await this.countMessage(db, sessionId, conversationId, settings, options);
     if (refusal) return errorResponse(refusal);
     // A new message replaces an unanswered card.
@@ -114,7 +125,7 @@ export class FlightAgent extends AIChatAgent<Cloudflare.Env> {
 
     const result = streamText({
       model: await getModel(this.env, settings.model),
-      system: systemPrompt(Date.now(), settings.extraPrompt),
+      system: systemPrompt(now, settings.extraPrompt, catalog),
       messages: await convertToModelMessages(messages),
       tools: {
         ...readTools(context),

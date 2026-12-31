@@ -28,6 +28,30 @@ test("the prompt states the current Istanbul day", () => {
   expect(systemPrompt(0)).toContain("Trabzon (TZX)");
 });
 
+test("keeps a stable prefix before Now: and renders catalog only when present", () => {
+  const catalog = [
+    { title: "Bagaj kuralları", summary: "Kabin ve kayıtlı bagaj limitleri." },
+    { title: "Yaz tarifesi", summary: "Sezonluk ek sefer saatleri." },
+  ];
+  const t1 = Date.parse("2027-01-10T09:00:00Z");
+  const t2 = Date.parse("2027-01-10T09:45:00Z");
+  const p1 = systemPrompt(t1, "Özel not.", catalog);
+  const p2 = systemPrompt(t2, "Özel not.", catalog);
+  const [prefix1 = "", tail1 = ""] = p1.split("\n\nNow: ");
+  const [prefix2 = "", tail2 = ""] = p2.split("\n\nNow: ");
+  expect(prefix1).toBe(prefix2);
+  expect(tail1).not.toBe(tail2);
+  expect(prefix1).toContain("<knowledge_catalog>");
+  expect(prefix1).toContain("- Bagaj kuralları: Kabin ve kayıtlı bagaj limitleri.");
+  expect(prefix1).toContain("- Yaz tarifesi: Sezonluk ek sefer saatleri.");
+  expect(prefix1).toContain("</knowledge_catalog>");
+  expect(prefix1.indexOf("</knowledge_catalog>")).toBeLessThan(
+    prefix1.indexOf("Notes from the site owner."),
+  );
+  expect(systemPrompt(t1)).not.toContain("</knowledge_catalog>");
+  expect(systemPrompt(t1)).not.toContain("\n<knowledge_catalog>\n");
+});
+
 test("no tool lets the model name a session or user", async () => {
   for (const [name, tool] of Object.entries(readTools({} as ToolContext))) {
     const schema = JSON.stringify(await asSchema(tool.inputSchema as FlexibleSchema).jsonSchema);

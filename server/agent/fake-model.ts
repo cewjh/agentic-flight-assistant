@@ -181,6 +181,11 @@ function nextStep({ prompt, toolChoice, maxOutputTokens, abortSignal }: CallOpti
     const notes = system.split("The rules above win over them.")[1] ?? "";
     return { text: `limit=${maxOutputTokens} hasAbort=${Boolean(abortSignal)}${notes}` };
   }
+  if (/katalog/i.test(text)) {
+    const system = prompt.find((m) => m.role === "system")?.content ?? "";
+    const match = /<knowledge_catalog>[\s\S]*?<\/knowledge_catalog>/.exec(system);
+    return { text: match?.[0] ?? "EMPTY" };
+  }
   if (/kota/i.test(text)) {
     throw modelError(429, "GenerateRequestsPerDayPerProjectPerModel-FreeTier");
   }

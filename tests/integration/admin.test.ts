@@ -5,7 +5,13 @@ import { action as login } from "../../app/routes/admin/login.ts";
 import { action as logout } from "../../app/routes/admin/logout.ts";
 import { listConversations, messagesToday, toolSummary } from "../../server/admin/activity.ts";
 import { ADMIN_TTL_MS, clientOf, isAdmin, LOGIN_LIMITS, logIn } from "../../server/admin/auth.ts";
-import { adminLoginAttempts, appSettings, sessions, toolEvents } from "../../server/db/schema.ts";
+import {
+  adminLoginAttempts,
+  appSettings,
+  kbDocuments,
+  sessions,
+  toolEvents,
+} from "../../server/db/schema.ts";
 import { startNewConversation } from "../../server/session/conversations.ts";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "../../server/settings.ts";
 import { ask, ORIGIN } from "./chat.ts";
@@ -225,6 +231,44 @@ describe("settings", () => {
     await saveSettings(db, { ...DEFAULT_SETTINGS, perSession: 1, extraPrompt: "Grev var." });
     expect((await ask("alice", "ayarlar")).text).toContain("Grev var.");
     expect((await ask("alice", "merhaba")).frames).toContain("SESSION_LIMIT_REACHED");
+  });
+});
+
+describe("dynamic knowledge catalog", () => {
+  test("seeds the 12 default repo documents and gates uploads on ready status", async () => {
+    const first = await ask("alice", "katalog");
+    expect(first.text).toContain("<knowledge_catalog>");
+    expect(first.text).toContain("Bagaj kuralları");
+    expect(first.text).toContain("İstanbul Havalimanı (İGA)");
+    const repoRows = await db.select().from(kbDocuments);
+    expect(repoRows).toHaveLength(12);
+
+    // An upload still indexing must not appear in <knowledge_catalog> (Decision 2A).
+    await db.insert(kbDocuments).values({
+      key: "yaz-kampanyasi.pdf",
+      aiSearchId: "ai-1",
+      title: "Yaz Kampanyası",
+      summary: "2027 yaz dönemi indirim koşulları.",
+      contentHash: "hash1",
+      source: "upload",
+      status: "indexing",
+      updatedAt: NOW,
+    });
+    const whileIndexing = await ask("alice", "katalog");
+    expect(whileIndexing.text).not.toContain("Yaz Kampanyası");
+
+    // Once marked ready, it appears dynamically without changing code or prompt.
+    await db
+      .update(kbDocuments)
+      .set({ status: "ready" })
+      .where(eq(kbDocuments.key, "yaz-kampanyasi.pdf"));
+    const onceReady = await ask("alice", "katalog");
+    expect(onceReady.text).toContain("- Yaz Kampanyası: 2027 yaz dönemi indirim koşulları.");
+
+    // Deleting the D1 row removes it from the catalog immediately.
+    await db.delete(kbDocuments).where(eq(kbDocuments.key, "yaz-kampanyasi.pdf"));
+    const afterDelete = await ask("alice", "katalog");
+    expect(afterDelete.text).not.toContain("Yaz Kampanyası");
   });
 });
 

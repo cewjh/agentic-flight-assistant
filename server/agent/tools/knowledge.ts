@@ -14,7 +14,7 @@ export function knowledgeTools(
   return {
     search_knowledge: tool({
       description:
-        "Search the airline's documents for general rules and information: baggage, fare types, refund, cancellation and change rules, delays, check-in and boarding, children, pregnancy, special assistance, pets, forbidden items, the airport (transport, parking, services), contact, what this assistant can do. Use it before answering how something works. Do not use it for live flights, prices or delays, for the user's own bookings, or for the amount of a particular booking: the other tools give those. The documents are in Turkish, so write the query in Turkish.",
+        "Search the airline's documents for rules, policies, services, and any topic listed in <knowledge_catalog> or uploaded by the airline. Use it before answering how something works. Do not use it for live flights, prices or delays, for the user's own bookings, or for the amount of a particular booking: the other tools give those. The documents are in Turkish, so write the query in Turkish.",
       inputSchema: z.object({
         query: z
           .string()
