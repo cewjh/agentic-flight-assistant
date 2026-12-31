@@ -174,3 +174,22 @@ export const adminLoginAttempts = sqliteTable(
   },
   (t) => [index("admin_login_attempts_ip_idx").on(t.ipHash, t.attemptedAt)],
 );
+
+export const kbDocuments = sqliteTable(
+  "kb_documents",
+  {
+    key: text("key").primaryKey(),
+    aiSearchId: text("ai_search_id"),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    contentHash: text("content_hash").notNull(),
+    source: text("source", { enum: ["repo", "upload"] }).notNull(),
+    status: text("status", { enum: ["ready", "indexing", "failed"] }).notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    check("kb_documents_source_check", sql`${t.source} in ('repo', 'upload')`),
+    check("kb_documents_status_check", sql`${t.status} in ('ready', 'indexing', 'failed')`),
+    index("kb_documents_status_idx").on(t.status, t.source, t.key),
+  ],
+);
